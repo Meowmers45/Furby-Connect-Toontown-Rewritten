@@ -36,19 +36,29 @@ live population.
 
 ## Quick start
 
-### Option 1: use a built executable
+### Option 1: download a built executable
 
-Builds are produced by the GitHub Actions workflow in
-`.github/workflows/build.yml` for Windows, macOS, and Linux. Download the
-artifact for your platform, then run it:
+Download the latest ready-to-run build from the
+[**Releases page**](https://github.com/Meowmers45/Furby-Connect-Toontown-Rewritten/releases/latest).
+
+| Platform | Download |
+| --- | --- |
+| Windows | `FurbyToontown-Windows.exe` |
+| Linux | `FurbyToontown-Linux` |
+| macOS (Apple Silicon) | `FurbyToontown-macOS-arm64` |
+
+Run it from a terminal:
 
 ```bash
 # macOS / Linux
-./FurbyToontown
+chmod +x FurbyToontown-*
+./FurbyToontown-macOS-arm64   # or FurbyToontown-Linux
 
 # Windows
-FurbyToontown.exe
+FurbyToontown-Windows.exe
 ```
+
+macOS builds are unsigned, so use right-click → **Open** the first time.
 
 The program opens `http://127.0.0.1:8764` in your browser. Keep the terminal
 window open while it runs. Use `--no-browser` if you want to open the URL
