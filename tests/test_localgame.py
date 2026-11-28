@@ -10,15 +10,20 @@ from furby_toontown.localgame import (
 )
 
 
-def toon(species: str = "Cat", zone: str = "Toontown Central") -> LocalToon:
+def toon(
+    species: str = "Cat",
+    zone: str = "Toontown Central",
+    laff_current: int = 34,
+    laff_max: int = 40,
+) -> LocalToon:
     return LocalToon(
         name="Silly Whiskers",
         species=species,
         zone=zone,
         neighborhood="Toontown Central",
         district="Zapwood",
-        laff_current=34,
-        laff_max=40,
+        laff_current=laff_current,
+        laff_max=laff_max,
     )
 
 
@@ -51,6 +56,13 @@ def test_parse_local_info() -> None:
                 "district": "Zapwood",
             },
             "laff": {"current": 34, "max": 40},
+            "gags": {"throw": {"experience": {"current": 123, "next": 200}}},
+            "rewards": {
+                "sos": {"Doctor": 2},
+                "pinkslips": 3,
+                "summons": {"flunky": {"single": True}},
+            },
+            "cogsuits": {"s": {"hasDisguise": True, "level": 7}},
         },
         port=1547,
     )
@@ -60,6 +72,9 @@ def test_parse_local_info() -> None:
     assert probe.toon.is_cat
     assert probe.toon.is_cog_area
     assert probe.toon.to_dict()["laff_current"] == 34
+    assert probe.toon.gag_experience == {"throw": 123}
+    assert probe.toon.reward_units == 6
+    assert probe.toon.cog_suit_levels == {"s": 7}
 
 
 def test_parse_local_info_waits_for_toon() -> None:
@@ -75,7 +90,7 @@ async def test_client_reads_local_api_with_required_headers() -> None:
         seen["host"] = request.headers.get("host", "")
         seen["authorization"] = request.headers.get("authorization", "")
         seen["user_agent"] = request.headers.get("user-agent", "")
-        assert request.url.path == "/info.json"
+        assert request.url.path == "/all.json"
         return httpx.Response(
             200,
             json={
@@ -102,7 +117,7 @@ async def test_client_reads_local_api_with_required_headers() -> None:
     assert probe.toon.is_mouse
     assert seen["host"] == "localhost:1547"
     assert seen["authorization"] == "test-token"
-    assert "FurbyToontownBridge" in seen["user_agent"]
+    assert seen["user_agent"] == "Furby Connect Tooniverse Info Reciever"
 
 
 async def test_client_reports_consent() -> None:

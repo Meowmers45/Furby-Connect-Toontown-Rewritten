@@ -20,18 +20,22 @@ live population.
 - **Furby reactions.** The default reaction set uses tested Furby Connect action
   codes for population rises/falls, districts going offline/online, new Cog
   invasions, and Silly Meter state changes.
-- **Local game link.** Reads the game's Companion App API (`/info.json`) to find
-  your Toon, species, zone, district, and laff. It reacts to Cog areas and has
-  Mouse/Cat easter eggs.
+- **Local game link.** Reads the game's Companion App API (`/all.json`) to find
+  your Toon, species, zone, health, Gags, rewards, Cog suits, and more. It reacts
+  to health thresholds, Gag use, reward use, Cog suit level-ups, and Cog areas.
+- **Species reactions.** Mouse, Cat, and other species each have a reaction;
+  Mouse/Cat are the squeak/meow easter eggs.
+- **Health reactions.** Sad/zero-laff sequence, low health, high health, full
+  health, and large heals.
 - **Switch any reaction.** Every event has a dropdown of alternative voice lines
   and gestures. You can also enter a custom `input/index/subindex/specific`
   action code from the bluefluff action list.
 - **DLC-aware personality mode.** Reads all 14 DLC slots with `0x72`/`0x73`,
   detects an installed `SWAPOFWA.DLC`, and only unlocks the toggle when it is
   present.
-- **Two population-to-personality mappings.** Cycle (one personality step per
-  25 Toons) or fixed population bands. Manual personality test buttons are
-  included.
+- **Two population-to-personality mappings.** Cycle (default: one personality
+  step per 25 Toons, adjustable) or fixed population bands. Manual personality
+  test buttons are included.
 - **Safe demo mode.** `--demo` uses a simulated Furby, so you can explore the UI
   and API polling without any Bluetooth hardware.
 
@@ -138,8 +142,9 @@ automatically.
 The UI offers two ways to turn the total population into one of the seven
 values:
 
-- **Cycle** (default): `personality = (totalPopulation // 25) % 7`. The
-  personality steps forward once for every 25 Toons added, then wraps from
+- **Cycle** (default): `personality = (totalPopulation // N) % 7`, where **N**
+  defaults to **25** and is editable under **Settings → Personality cycle**. The
+  personality steps forward once for every N Toons added, then wraps from
   Popstar (6) back to Base (0).
 - **Bands**:
 
@@ -158,9 +163,9 @@ These bands are a bridge convention, not a value defined by the DLC. Use
 or **Bands** if you want it to climb through fixed population ranges. The UI
 shows the current match and the exact packet it will send.
 
-Mouse and Cat easter eggs only play while the Furby's current personality is
-**Base** (0). They are paused whenever another personality is applied and become
-available again after Base is restored.
+Species reactions — Mouse, Cat, and other species — only play while the Furby's
+current personality is **Base** (0). They are paused whenever another personality
+is applied and become available again after Base is restored.
 
 Manual personality buttons always work while `SWAPOFWA.DLC` is installed. If
 **Follow population** is on, the next successful poll will re-apply the
@@ -186,6 +191,20 @@ default and several alternative actions from the bluefluff action list. The
 | Leave a Cog area | `11/0/0/1` | A big sigh (relieved) |
 | Toon is a mouse | `5/3/0/2` | "Squeak!" + giggle |
 | Toon is a cat | `1/3/0/12` | "Meow, meow," + giggle |
+| Toon is another species | `39/3/10/0` | Other-species reaction |
+| Health reaches 0 or -1 | `43/0/10/0` | Scared reaction, then a 5s wait |
+| Sad follow-up | `68/0/1/0` | Played 5 seconds after the sad action |
+| Health below 25% | `21/0/0/1` | Placeholder — change this in the booth |
+| Health above 75% | `34/0/0/3` | Cheer; `17/3/0/6` is an alternative |
+| Health reaches 100% | `55/2/15/0` | Full-health celebration |
+| Health increases by 30+ | `39/2/3/4` | Big-heal reaction |
+| Reward used | `42/0/4/0` | Reward reaction |
+| Gag used | Random | One of `39/0/0/2`, `39/0/0/1`, `39/2/4/2`, `39/2/5/4`, `39/4/1/0` |
+| Cog suit level-up | `39/1/9/0` | Disguise level-up reaction |
+
+> The low-health action was supplied as an empty `()`. The default is the
+> placeholder `21/0/0/1` (“Unhappy crying”); choose a different action in the
+> Reaction booth if you had another one in mind.
 
 Reaction choices are saved in the same JSON config as the rest of the settings.
 The **Reset defaults** button restores the table above.
@@ -200,9 +219,9 @@ per poll, and personality changes take priority over ordinary reactions.
 ## Local game sync (Companion App API)
 
 Toontown Rewritten exposes a local API for Companion Apps on `localhost` ports
-`1547` through `1552`. The bridge reads `GET /info.json` every few seconds when
-the game is running, so it knows your current Toon and location without logging
-in to the game.
+`1547` through `1552`. The bridge reads `GET /all.json` every few seconds when
+the game is running, so it knows your current Toon, location, health, Gags,
+rewards, and Cog suits without logging in to the game.
 
 ### Enable it in the game
 
@@ -213,24 +232,47 @@ in to the game.
 3. The **Local game** card links automatically. If it says **Permission needed**,
    check the in-game prompt.
 
-Requests use a descriptive User-Agent and a random `Authorization` token. All
-traffic stays on `localhost`; no game credentials are read or stored. Turn off
-**Sync game** in the Local game card at any time.
+Requests use the User-Agent **`Furby Connect Tooniverse Info Reciever`** and a
+random `Authorization` token. All traffic stays on `localhost`; no game
+credentials are read or stored. Turn off **Sync game** in the Local game card at
+any time.
 
 ![The local game card](docs/local-game.png)
 
-### Mouse and Cat easter eggs
+### Species reactions
 
 When the local API reports a **Mouse** Toon, the Furby plays action
 `5/3/0/2` ("Squeak!" + giggle). For a **Cat**, it plays `1/3/0/12`
-("Meow, meow," + giggle). These are built-in Furby vocalizations, not text-to-speech;
-the Furby cannot synthesize arbitrary words. Both easter eggs are selectable in
-the Reaction booth if you prefer a different squeak or meow.
+("Meow, meow," + giggle). Any other species plays `39/3/10/0`.
 
-The easter egg fires once per detected Toon/species while the local game link is
-up, and only while the Furby is in the **Base** personality. If the Furby is not
-connected yet, the bridge remembers it and plays it after you connect — unless a
-non-Base personality is active, in which case it waits until Base is restored.
+These are built-in Furby vocalizations, not text-to-speech; the Furby cannot
+synthesize arbitrary words. All three species reactions are selectable in the
+Reaction booth.
+
+A species reaction fires once per detected Toon/species while the local game
+link is up, and only while the Furby is in the **Base** personality. If the
+Furby is not connected yet, the bridge remembers it and plays it after you
+connect — unless a non-Base personality is active, in which case it waits until
+Base is restored.
+
+### Health, Gags, rewards, and Cog suits
+
+The local API is polled for:
+
+- **Current/maximum laff** — the bridge tracks transitions for low health, high
+  health, full health, large heals, and the 0/-1 sad sequence.
+- **Gag experience** — any track experience increase triggers the Gag reaction.
+  The default randomly picks one of the five requested Gag actions.
+- **Reward quantities** — a decrease in the reward total triggers the reward
+  reaction.
+- **Cog suit levels** — a level increase triggers the Cog-disguise reaction.
+
+Health reactions use state transitions, so being low or full for several polls
+only plays the corresponding reaction once per transition. The sad sequence
+plays `43/0/10/0`, waits five seconds, then plays `68/0/1/0`.
+
+The Gag and reward detection is necessarily heuristic: the local API exposes
+Gag experience and reward totals rather than discrete “used” events.
 
 ### Cog areas: scared once, relieved on exit
 
@@ -262,12 +304,14 @@ All settings are stored in a platform-appropriate JSON file:
 Override it with `--config path/to/config.json` or
 `FURBY_TOONTOWN_CONFIG=/path/to/config.json`. The **Sync game** switch and
 `local_poll_interval` (default 4 seconds) control the local Companion App poll.
+**Personality cycle** (default 25 Toons) controls the population personality
+step size.
 
 Useful environment variables:
 
 ```bash
-# The Toontown API asks clients to identify themselves with contact info.
-TTR_USER_AGENT="FurbyToontownBridge/1.0 (you@example.com)"
+# Optional User-Agent override. Default: "Furby Connect Tooniverse Info Reciever".
+TTR_USER_AGENT="Furby Connect Tooniverse Info Reciever"
 
 # More detailed logging (stderr).
 FURBY_TOONTOWN_LOG=INFO
@@ -283,13 +327,13 @@ The bridge reads three unauthenticated public endpoints:
 
 When **Sync game** is on, it also reads the local Companion App endpoint:
 
-- `GET http://localhost:1547`–`1552/info.json` (with a per-session
-  `Authorization` token and descriptive `User-Agent`)
+- `GET http://localhost:1547`–`1552/all.json` (with a per-session
+  `Authorization` token and User-Agent)
 
 It does not log in, read accounts, or need a Toontown Rewritten password. The
 local API data stays on your machine. The public poll interval is 60 seconds by
 default, which is friendly to the API cache; the local game is checked every
-4 seconds. Please set a descriptive `TTR_USER_AGENT` before sharing a build.
+4 seconds.
 
 ## Platform notes
 
@@ -335,7 +379,7 @@ and tag. Artifacts are named `FurbyToontown-Windows`,
 
 ## What has been tested
 
-- **Automated:** 50 unit/API tests pass, covering protocol packets, slot parsing,
+- **Automated:** 55 unit/API tests pass, covering protocol packets, slot parsing,
   population parsing, local API parsing, Cog-area transitions, settings,
   reaction routing, and the FastAPI endpoints.
 - **Local Companion API:** connected to a real running game, read the current

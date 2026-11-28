@@ -41,6 +41,7 @@ def test_personality_mapping_cycle() -> None:
     assert personality_for_population(150, "cycle").key == "popstar"
     assert personality_for_population(175, "cycle").key == "base"
     assert personality_for_population(1407, "cycle").key == "base"
+    assert personality_for_population(50, "cycle", cycle_size=10).key == "cat"
 
 
 def test_personality_mapping_bands() -> None:

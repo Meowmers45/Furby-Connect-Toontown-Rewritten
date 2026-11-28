@@ -24,7 +24,7 @@ def test_api_state_and_settings(tmp_path) -> None:
         assert response.status_code == 200
         state = response.json()
         assert state["app"]["demo"] is True
-        assert len(state["reactions"]["events"]) == 11
+        assert len(state["reactions"]["events"]) == 21
         connect = client.post("/api/connect", json={"address": "DEMO-FURBY"})
         assert connect.status_code == 200
         state = client.get("/api/state").json()
@@ -32,7 +32,11 @@ def test_api_state_and_settings(tmp_path) -> None:
 
         response = client.post(
             "/api/settings",
-            json={"reaction_actions": {"population_up": [41, 0, 0, 0]}, "reaction_cooldown": 5},
+            json={
+                "reaction_actions": {"population_up": [41, 0, 0, 0]},
+                "reaction_cooldown": 5,
+                "personality_cycle_size": 40,
+            },
         )
         assert response.status_code == 200
         assert response.json()["state"]["settings"]["reaction_actions"]["population_up"] == [
@@ -41,6 +45,7 @@ def test_api_state_and_settings(tmp_path) -> None:
             0,
             0,
         ]
+        assert response.json()["state"]["settings"]["personality_cycle_size"] == 40
 
         response = client.post("/api/reactions/test", json={"event": "population_up"})
         assert response.status_code == 200

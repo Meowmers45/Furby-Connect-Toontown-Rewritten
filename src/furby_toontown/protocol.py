@@ -181,15 +181,19 @@ def personality_action(index: int) -> bytes:
     return Action(73, 0, 0, index).command()
 
 
-def personality_for_population(total_population: int, mapping: str = "cycle") -> PersonalityInfo:
+def personality_for_population(
+    total_population: int, mapping: str = "cycle", cycle_size: int = 25
+) -> PersonalityInfo:
     """Choose one of the seven personalities from the live population."""
 
     if total_population < 0:
         raise ValueError("population cannot be negative")
+    if cycle_size < 1:
+        raise ValueError("personality cycle size must be positive")
     if mapping == "cycle":
-        # Every 25 additional Toons steps the personality forward by one and
-        # wraps from 6 (Popstar) back to 0 (Base).
-        index = (total_population // 25) % 7
+        # Every cycle_size additional Toons steps the personality forward by
+        # one and wraps from 6 (Popstar) back to 0 (Base).
+        index = (total_population // cycle_size) % 7
     elif mapping == "bands":
         index = 6
         for low, high, candidate in PERSONALITY_BANDS:

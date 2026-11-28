@@ -432,8 +432,8 @@ function renderLocal(state) {
   else if (status === "consent") hint.textContent = "Toontown Rewritten is asking for permission. Accept the Companion App prompt in-game.";
   else if (status === "waiting") hint.textContent = "The game is running, but its local API is still starting.";
   else if (status === "error") hint.textContent = local.error || "The local API returned an unexpected response.";
-  else if (status === "connected" && local.species_eggs === false) hint.textContent = "Local game linked. Mouse/Cat easter eggs are paused while the Furby is in a non-Base personality.";
-  else if (status === "connected") hint.textContent = "Reading localhost:1547-1552 every few seconds. Mouse/Cat easter eggs and Cog-area fear are active.";
+  else if (status === "connected" && local.species_eggs === false) hint.textContent = "Local game linked. Species reactions are paused while the Furby is in a non-Base personality.";
+  else if (status === "connected") hint.textContent = "Reading localhost:1547-1552 every few seconds. Species, health, Gag, reward, and Cog-area reactions are active.";
   else hint.textContent = "Waiting for Toontown Rewritten. Enable Companion App Support in-game when it starts.";
 }
 
@@ -449,6 +449,9 @@ function renderPersonality(state) {
   $("personality-lock").hidden = available || reading;
   $("mapping-select").value = personality.mapping || "cycle";
   $("mapping-select").disabled = false;
+  const cycleSize = personality.cycle_size || state.settings.personality_cycle_size || 25;
+  const cycleOption = $("mapping-select").querySelector('option[value="cycle"]');
+  if (cycleOption) cycleOption.textContent = `Cycle · every ${cycleSize} Toons`;
   $("personality-note").hidden = true;
   document.querySelectorAll(".personality-pill").forEach((button) => {
     button.disabled = !available || !connected;
@@ -611,6 +614,7 @@ function renderSettings(settings) {
   setValueUnlessFocused("setting-poll", settings.poll_interval);
   setValueUnlessFocused("setting-threshold", settings.population_threshold);
   setValueUnlessFocused("setting-cooldown", settings.reaction_cooldown);
+  setValueUnlessFocused("setting-cycle-size", settings.personality_cycle_size);
 }
 
 function setCheckedUnlessFocused(id, value) {
@@ -759,6 +763,7 @@ async function saveSettings(showConfirmation = true) {
     poll_interval: Number($("setting-poll").value),
     population_threshold: Number($("setting-threshold").value),
     reaction_cooldown: Number($("setting-cooldown").value),
+    personality_cycle_size: Number($("setting-cycle-size").value),
   };
   try {
     const data = await api("/api/settings", { method: "POST", body: JSON.stringify(payload) });
@@ -900,6 +905,7 @@ function wireEvents() {
   $("setting-poll").addEventListener("change", () => saveSettings(false));
   $("setting-threshold").addEventListener("change", () => saveSettings(false));
   $("setting-cooldown").addEventListener("change", () => saveSettings(false));
+  $("setting-cycle-size").addEventListener("change", () => saveSettings(false));
   $("furby-address").addEventListener("keydown", (event) => {
     if (event.key === "Enter") connect();
   });

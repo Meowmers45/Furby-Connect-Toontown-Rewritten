@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import random
 import time
 from collections import deque
 from pathlib import Path
@@ -19,7 +20,12 @@ from .protocol import (
     PersonalityInfo,
     personality_for_population,
 )
-from .reactions import REACTION_EVENTS, default_reaction_actions, reaction_event
+from .reactions import (
+    GAG_RANDOM_ACTIONS,
+    REACTION_EVENTS,
+    default_reaction_actions,
+    reaction_event,
+)
 from .toontown import (
     Invasion,
     Population,
@@ -93,11 +99,18 @@ class BridgeService:
         self._local_cog_reacted = False
         self._local_easter_seen: set[str] = set()
         self._local_pending_easter: str | None = None
+        self._local_health_last: int | None = None
+        self._local_health_dead = False
+        self._local_health_low = False
+        self._local_health_full = False
+        self._local_gags_previous: dict[str, int] | None = None
+        self._local_rewards_previous: int | None = None
+        self._local_cog_levels_previous: dict[str, int] | None = None
         self._local_broadcast_at = 0.0
         self._local_task: asyncio.Task[None] | None = None
         self._local_worker: asyncio.Task[None] | None = None
         self._local_wake = asyncio.Event()
-        self._local_queue: asyncio.Queue[tuple[str, str]] = asyncio.Queue(maxsize=16)
+        self._local_queue: asyncio.Queue[tuple[str, str, float]] = asyncio.Queue(maxsize=24)
 
     # ------------------------------------------------------------------ lifecycle
 
@@ -333,7 +346,9 @@ class BridgeService:
             return None
         try:
             return personality_for_population(
-                self.population.total_population, self.settings.personality_mapping
+                self.population.total_population,
+                self.settings.personality_mapping,
+                self.settings.personality_cycle_size,
             )
         except ValueError:
             return None
@@ -482,6 +497,8 @@ class BridgeService:
             )
         if updated.personality_mapping != previous.personality_mapping:
             self._log(f"Personality mapping set to {updated.personality_mapping}.")
+        if updated.personality_cycle_size != previous.personality_cycle_size:
+            self._log(f"Personality cycle set to every {updated.personality_cycle_size} Toons.")
         if updated.poll_interval != previous.poll_interval:
             self._poll_wake.set()
         if updated.local_sync != previous.local_sync:
@@ -491,6 +508,7 @@ class BridgeService:
             self._local_cog_reacted = False
             self._local_pending_easter = None
             self._local_easter_seen.clear()
+            self._reset_local_activity_tracking()
             self.local_error = None
             self.local_status = "offline" if updated.local_sync else "disabled"
             self._log(
@@ -503,6 +521,7 @@ class BridgeService:
         if updated.personality_follow and (
             not previous.personality_follow
             or updated.personality_mapping != previous.personality_mapping
+            or updated.personality_cycle_size != previous.personality_cycle_size
         ):
             self._spawn(self._apply_current_personality(force=True))
         await self.broadcast()
@@ -527,6 +546,7 @@ class BridgeService:
                         self._local_cog_reacted = False
                         self._local_pending_easter = None
                         self._local_easter_seen.clear()
+                        self._reset_local_activity_tracking()
                         await self.broadcast()
                 else:
                     await self._poll_local()
@@ -544,6 +564,15 @@ class BridgeService:
                 )
             self._local_wake.clear()
 
+    def _reset_local_activity_tracking(self) -> None:
+        self._local_health_last = None
+        self._local_health_dead = False
+        self._local_health_low = False
+        self._local_health_full = False
+        self._local_gags_previous = None
+        self._local_rewards_previous = None
+        self._local_cog_levels_previous = None
+
     async def _poll_local(self) -> None:
         probe: LocalProbe = await self.local_game.probe()
         self.local_last_poll = time.time()
@@ -553,9 +582,12 @@ class BridgeService:
         if probe.status == "connected" and probe.toon is not None:
             toon = probe.toon
             first_link = previous_toon is None
+            previous_identity = previous_toon.identity if previous_toon is not None else None
             self.local_toon = toon
             self.local_status = "connected"
             self.local_error = None
+            if previous_identity != toon.identity:
+                self._reset_local_activity_tracking()
             if first_link:
                 where = toon.zone or toon.neighborhood or "somewhere in Toontown"
                 self._log(
@@ -586,6 +618,9 @@ class BridgeService:
                         self._queue_local("cog_exit", "left the Cog area")
                     self._local_cog_reacted = False
                 self._maybe_species_easter(toon)
+            self._handle_local_health(toon)
+            self._handle_local_gags_rewards(toon)
+            self._handle_local_cog_suits(toon)
         else:
             if previous_toon is not None or previous_status != probe.status:
                 if previous_toon is not None:
@@ -606,6 +641,7 @@ class BridgeService:
                 self._local_cog_reacted = False
                 self._local_pending_easter = None
                 self._local_easter_seen.clear()
+                self._reset_local_activity_tracking()
             self.local_status = probe.status
             self.local_error = probe.detail if probe.status in {"consent", "waiting", "error"} else None
         if changed or time.time() - self._local_broadcast_at >= 10.0:
@@ -616,25 +652,112 @@ class BridgeService:
         if not self.species_eggs_enabled():
             self._local_pending_easter = None
             return
-        if not (toon.is_mouse or toon.is_cat):
-            self._local_pending_easter = None
-            return
         if toon.identity in self._local_easter_seen:
             return
-        key = "species_mouse" if toon.is_mouse else "species_cat"
+        if toon.is_mouse:
+            key = "species_mouse"
+        elif toon.is_cat:
+            key = "species_cat"
+        else:
+            key = "species_other"
         if self._queue_local(key, f"{toon.species.title()} Toon detected"):
             self._local_easter_seen.add(toon.identity)
             self._local_pending_easter = None
             self._log(
-                f"Easter egg: {toon.species.title()} Toon detected, queued {key.replace('species_', '')}.",
+                f"Species reaction: {toon.species.title()} Toon detected, queued {key.replace('species_', '')}.",
                 "action",
             )
         elif self._local_pending_easter != key:
             self._local_pending_easter = key
             self._log(
-                f"Easter egg waiting: {toon.species.title()} Toon detected. Connect a Furby to hear it.",
+                f"Species reaction waiting: {toon.species.title()} Toon detected. Connect a Furby to hear it.",
                 "info",
             )
+
+    def _handle_local_health(self, toon: LocalToon) -> None:
+        maximum = max(1, toon.laff_max)
+        current = toon.laff_current
+        if self._local_health_last is None:
+            self._local_health_last = current
+            self._local_health_dead = current <= 0
+            self._local_health_low = 0 < current * 4 < maximum
+            self._local_health_full = current >= maximum
+            if current <= 0:
+                self._queue_zero_health_sequence(current, maximum)
+                self._local_health_dead = True
+            return
+
+        previous = self._local_health_last
+        if current <= 0:
+            if not self._local_health_dead:
+                self._queue_zero_health_sequence(current, maximum)
+                self._local_health_dead = True
+            self._local_health_low = True
+            self._local_health_full = False
+            self._local_health_last = current
+            return
+
+        self._local_health_dead = False
+        if current * 4 < maximum:
+            if not self._local_health_low:
+                self._queue_local("health_low", f"laff {current}/{maximum}")
+                self._local_health_low = True
+        else:
+            self._local_health_low = False
+
+        became_full = current >= maximum and previous < maximum
+        if current >= maximum:
+            if not self._local_health_full:
+                self._queue_local("health_full", f"laff {current}/{maximum}")
+                self._local_health_full = True
+        else:
+            self._local_health_full = False
+
+        if (
+            not became_full
+            and current * 4 > maximum * 3
+            and previous * 4 <= maximum * 3
+        ):
+            self._queue_local("health_high", f"laff {current}/{maximum}")
+
+        if current - previous >= 30:
+            self._queue_local(
+                "health_gain", f"laff {previous} -> {current}/{maximum}"
+            )
+        self._local_health_last = current
+
+    def _queue_zero_health_sequence(self, current: int, maximum: int) -> None:
+        if self._queue_local("health_zero", f"laff {current}/{maximum}", delay_after=5.0):
+            self._queue_local("health_zero_followup", "five seconds later")
+
+    def _handle_local_gags_rewards(self, toon: LocalToon) -> None:
+        if self._local_gags_previous is not None:
+            previous = self._local_gags_previous
+            used = any(
+                current > previous.get(track, 0)
+                for track, current in toon.gag_experience.items()
+            )
+            if used:
+                self._queue_local("gag_used", "Gag experience increased")
+        self._local_gags_previous = dict(toon.gag_experience)
+
+        if (
+            self._local_rewards_previous is not None
+            and toon.reward_units < self._local_rewards_previous
+        ):
+            self._queue_local("reward_used", "Reward quantity decreased")
+        self._local_rewards_previous = toon.reward_units
+
+    def _handle_local_cog_suits(self, toon: LocalToon) -> None:
+        if self._local_cog_levels_previous is not None:
+            previous = self._local_cog_levels_previous
+            for department, level in toon.cog_suit_levels.items():
+                if level > previous.get(department, level):
+                    self._queue_local(
+                        "cog_suit_level", f"{department} suit reached level {level}"
+                    )
+                    break
+        self._local_cog_levels_previous = dict(toon.cog_suit_levels)
 
     async def _deliver_pending_local(self) -> None:
         if not self.furby.connected or self.local_toon is None:
@@ -656,20 +779,20 @@ class BridgeService:
                 self._local_pending_easter = None
                 self._log(f"Easter egg: {key.replace('species_', '')} queued.", "action")
 
-    def _queue_local(self, key: str, message: str) -> bool:
+    def _queue_local(self, key: str, message: str, delay_after: float = 0.0) -> bool:
         if not self.settings.local_sync or not self.furby.connected:
             return False
         if self._local_queue.full():
             with contextlib.suppress(asyncio.QueueEmpty):
                 self._local_queue.get_nowait()
         with contextlib.suppress(asyncio.QueueFull):
-            self._local_queue.put_nowait((key, message))
+            self._local_queue.put_nowait((key, message, max(0.0, delay_after)))
             return True
         return False
 
     async def _local_action_worker(self) -> None:
         while True:
-            key, message = await self._local_queue.get()
+            key, message, delay_after = await self._local_queue.get()
             try:
                 if not self.settings.local_sync or not self.furby.connected:
                     continue
@@ -678,15 +801,21 @@ class BridgeService:
                 event = reaction_event(key)
                 if event is None:
                     continue
-                action = Action(
-                    *self.settings.reaction_actions.get(key, event.default.action.as_list())
+                selected = self.settings.reaction_actions.get(
+                    key, event.default.action.as_list()
                 )
+                if key == "gag_used" and selected == event.default.action.as_list():
+                    action = random.choice(GAG_RANDOM_ACTIONS)
+                else:
+                    action = Action(*selected)
                 result = await self.furby.play_action(action, patience=8.0)
                 self._log(
                     f"Local game: {event.label} — {message} [{action.label}] ({result}).",
                     "action",
                 )
                 self._record_event(f"local_{key}", message)
+                if delay_after > 0:
+                    await asyncio.sleep(delay_after)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -951,6 +1080,7 @@ class BridgeService:
                 "available": swap is not None,
                 "enabled": self.settings.personality_follow,
                 "mapping": self.settings.personality_mapping,
+                "cycle_size": self.settings.personality_cycle_size,
                 "preview": (
                     {
                         "index": preview.index,

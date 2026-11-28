@@ -13,6 +13,12 @@ def test_defaults_have_every_reaction() -> None:
     assert settings.reaction_actions["cog_exit"] == [11, 0, 0, 1]
 
 
+def test_default_user_agent_and_legacy_migration() -> None:
+    assert Settings().ttr_user_agent == "Furby Connect Tooniverse Info Reciever"
+    old = Settings(ttr_user_agent="FurbyToontownBridge/1.0 (local desktop app)")
+    assert old.sanitized().ttr_user_agent == "Furby Connect Tooniverse Info Reciever"
+
+
 def test_sanitized_clamps_values() -> None:
     settings = Settings(
         poll_interval=1,
@@ -26,6 +32,8 @@ def test_sanitized_clamps_values() -> None:
     assert settings.reaction_cooldown == 600
     assert settings.local_poll_interval == 2
     assert settings.local_sync is False
+    assert Settings(personality_cycle_size=0).sanitized().personality_cycle_size == 1
+    assert Settings(personality_cycle_size=5000).sanitized().personality_cycle_size == 1000
 
 
 def test_reaction_patch_merges_instead_of_replacing() -> None:

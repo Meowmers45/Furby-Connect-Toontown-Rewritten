@@ -13,7 +13,12 @@ from typing import Any
 from .reactions import clean_reaction_actions, default_reaction_actions
 
 APP_NAME = "FurbyToontown"
-DEFAULT_USER_AGENT = "FurbyToontownBridge/1.0 (local desktop app)"
+DEFAULT_USER_AGENT = "Furby Connect Tooniverse Info Reciever"
+LEGACY_USER_AGENTS = {
+    "FurbyToontownBridge/1.0 (local desktop app)",
+    "FurbyToontownBridge/1.0 (local companion integration)",
+    "FurbyToontownBridge/1.0 (you@example.com)",
+}
 
 
 def config_dir() -> Path:
@@ -59,6 +64,7 @@ class Settings:
     react_to_silly_meter: bool = True
     personality_follow: bool = False
     personality_mapping: str = "cycle"
+    personality_cycle_size: int = 25
     paused: bool = False
     local_sync: bool = True
     local_poll_interval: int = 4
@@ -69,12 +75,15 @@ class Settings:
     def sanitized(self) -> Settings:
         mapping = self.personality_mapping if self.personality_mapping in {"cycle", "bands"} else "cycle"
         agent = (self.ttr_user_agent or DEFAULT_USER_AGENT).strip()[:200] or DEFAULT_USER_AGENT
+        if agent in LEGACY_USER_AGENTS:
+            agent = DEFAULT_USER_AGENT
         address = (self.auto_connect_address or "").strip()[:120]
         return replace(
             self,
             poll_interval=max(15, min(600, int(self.poll_interval))),
             population_threshold=max(1, min(1000, int(self.population_threshold))),
             reaction_cooldown=max(0, min(600, int(self.reaction_cooldown))),
+            personality_cycle_size=max(1, min(1000, int(self.personality_cycle_size))),
             local_poll_interval=max(2, min(30, int(self.local_poll_interval))),
             local_sync=_as_bool(self.local_sync, True),
             react_to_population=_as_bool(self.react_to_population, True),

@@ -26,15 +26,27 @@ class FakeLocalGame:
         self.closed = True
 
 
-def local_toon(species: str = "Cat", zone: str = "Toontown Central") -> LocalToon:
+def local_toon(
+    species: str = "Cat",
+    zone: str = "Toontown Central",
+    *,
+    laff_current: int = 30,
+    laff_max: int = 40,
+    gag_experience: dict[str, int] | None = None,
+    reward_units: int = 0,
+    cog_suit_levels: dict[str, int] | None = None,
+) -> LocalToon:
     return LocalToon(
         name="Silly Whiskers",
         species=species,
         zone=zone,
         neighborhood="Toontown Central" if zone == "Toontown Central" else "Sellbot Headquarters",
         district="Zapwood",
-        laff_current=30,
-        laff_max=40,
+        laff_current=laff_current,
+        laff_max=laff_max,
+        gag_experience=gag_experience or {},
+        reward_units=reward_units,
+        cog_suit_levels=cog_suit_levels or {},
     )
 
 
@@ -185,7 +197,8 @@ async def test_action_requires_connection(service) -> None:
 def drain(queue) -> list[tuple[str, str]]:
     items: list[tuple[str, str]] = []
     while not queue.empty():
-        items.append(queue.get_nowait())
+        key, message, _delay = queue.get_nowait()
+        items.append((key, message))
         queue.task_done()
     return items
 
@@ -286,6 +299,69 @@ async def test_species_eggs_pause_outside_base_personality(service) -> None:
     assert service.snapshot()["local_game"]["species_eggs"] is True
     service._maybe_species_easter(local_toon("Mouse"))
     assert drain(service._local_queue) == [("species_mouse", "Mouse Toon detected")]
+
+
+
+
+@pytest.mark.asyncio
+async def test_other_species_reaction(service) -> None:
+    service._maybe_species_easter(local_toon("Dog"))
+    assert drain(service._local_queue) == [("species_other", "Dog Toon detected")]
+
+
+@pytest.mark.asyncio
+async def test_health_thresholds_and_delayed_sad_sequence(service) -> None:
+    service._handle_local_health(local_toon(laff_current=40, laff_max=100))
+    assert drain(service._local_queue) == []
+
+    service._handle_local_health(local_toon(laff_current=10, laff_max=100))
+    assert drain(service._local_queue) == [("health_low", "laff 10/100")]
+
+    service._handle_local_health(local_toon(laff_current=0, laff_max=100))
+    first = service._local_queue.get_nowait()
+    second = service._local_queue.get_nowait()
+    service._local_queue.task_done()
+    service._local_queue.task_done()
+    assert first[0] == "health_zero"
+    assert first[1] == "laff 0/100"
+    assert first[2] == 5.0
+    assert second[:2] == ("health_zero_followup", "five seconds later")
+
+    service._handle_local_health(local_toon(laff_current=100, laff_max=100))
+    keys = [item[0] for item in drain(service._local_queue)]
+    assert "health_full" in keys
+    assert "health_gain" in keys
+    assert "health_high" not in keys
+
+
+@pytest.mark.asyncio
+async def test_health_high_and_gain(service) -> None:
+    service._handle_local_health(local_toon(laff_current=50, laff_max=100))
+    assert drain(service._local_queue) == []
+    service._handle_local_health(local_toon(laff_current=80, laff_max=100))
+    assert drain(service._local_queue) == [
+        ("health_high", "laff 80/100"),
+        ("health_gain", "laff 50 -> 80/100"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_gag_reward_and_cog_suit_activity(service) -> None:
+    service._handle_local_gags_rewards(
+        local_toon(gag_experience={"throw": 10}, reward_units=5)
+    )
+    service._handle_local_cog_suits(local_toon(cog_suit_levels={"s": 7}))
+    assert drain(service._local_queue) == []
+
+    service._handle_local_gags_rewards(
+        local_toon(gag_experience={"throw": 25}, reward_units=4)
+    )
+    service._handle_local_cog_suits(local_toon(cog_suit_levels={"s": 8}))
+    assert drain(service._local_queue) == [
+        ("gag_used", "Gag experience increased"),
+        ("reward_used", "Reward quantity decreased"),
+        ("cog_suit_level", "s suit reached level 8"),
+    ]
 
 
 @pytest.mark.asyncio

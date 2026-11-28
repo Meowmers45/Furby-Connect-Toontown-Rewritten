@@ -39,6 +39,7 @@ class SettingsPatch(BaseModel):
     react_to_silly_meter: bool | None = None
     personality_follow: bool | None = None
     personality_mapping: str | None = Field(default=None, pattern="^(cycle|bands)$")
+    personality_cycle_size: int | None = Field(default=None, ge=1, le=1000)
     paused: bool | None = None
     local_sync: bool | None = None
     local_poll_interval: int | None = Field(default=None, ge=2, le=30)
