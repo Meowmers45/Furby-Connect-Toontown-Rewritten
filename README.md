@@ -29,8 +29,9 @@ live population.
 - **DLC-aware personality mode.** Reads all 14 DLC slots with `0x72`/`0x73`,
   detects an installed `SWAPOFWA.DLC`, and only unlocks the toggle when it is
   present.
-- **Two population-to-personality mappings.** Cycle (`total % 7`) or fixed
-  population bands. Manual personality test buttons are included.
+- **Two population-to-personality mappings.** Cycle (one personality step per
+  25 Toons) or fixed population bands. Manual personality test buttons are
+  included.
 - **Safe demo mode.** `--demo` uses a simulated Furby, so you can explore the UI
   and API polling without any Bluetooth hardware.
 
@@ -137,8 +138,9 @@ automatically.
 The UI offers two ways to turn the total population into one of the seven
 values:
 
-- **Cycle** (default): `personality = totalPopulation % 7`. Every Toon count
-  maps directly to one of the seven personalities and the full range is used.
+- **Cycle** (default): `personality = (totalPopulation // 25) % 7`. The
+  personality steps forward once for every 25 Toons added, then wraps from
+  Popstar (6) back to Base (0).
 - **Bands**:
 
   | Total population | Personality |
@@ -152,9 +154,13 @@ values:
   | 3000+ | Popstar |
 
 These bands are a bridge convention, not a value defined by the DLC. Use
-**Cycle** if you want the personality to respond to every population change,
-or **Bands** if you want it to climb slowly as the game gets busier. The UI
+**Cycle** if you want the personality to advance with the population count,
+or **Bands** if you want it to climb through fixed population ranges. The UI
 shows the current match and the exact packet it will send.
+
+Mouse and Cat easter eggs only play while the Furby's current personality is
+**Base** (0). They are paused whenever another personality is applied and become
+available again after Base is restored.
 
 Manual personality buttons always work while `SWAPOFWA.DLC` is installed. If
 **Follow population** is on, the next successful poll will re-apply the
@@ -177,7 +183,7 @@ default and several alternative actions from the bluefluff action list. The
 | Silly Meter rewards | `55/2/7/2` | "Success! Kah has it!" |
 | Silly Meter starts | `37/0/2/0` | "Let us do this!" |
 | Enter a Cog area | `21/0/0/0` | "Waugh!" (scared, once) |
-| Leave a Cog area | `20/0/0/1` | Relieved giggle |
+| Leave a Cog area | `11/0/0/1` | A big sigh (relieved) |
 | Toon is a mouse | `5/3/0/2` | "Squeak!" + giggle |
 | Toon is a cat | `1/3/0/12` | "Meow, meow," + giggle |
 
@@ -222,15 +228,16 @@ the Furby cannot synthesize arbitrary words. Both easter eggs are selectable in
 the Reaction booth if you prefer a different squeak or meow.
 
 The easter egg fires once per detected Toon/species while the local game link is
-up. If the Furby is not connected yet, the bridge remembers it and plays it after
-you connect.
+up, and only while the Furby is in the **Base** personality. If the Furby is not
+connected yet, the bridge remembers it and plays it after you connect — unless a
+non-Base personality is active, in which case it waits until Base is restored.
 
 ### Cog areas: scared once, relieved on exit
 
 If the local API reports a zone or neighborhood containing a Cog-related area,
 the Furby plays the scared action `21/0/0/0` **once** on entry. It does not
 repeat while you stay there. When the local API reports a safe area again, the
-Furby plays the relieved action `20/0/0/1`.
+Furby plays the relieved action `11/0/0/1`.
 
 Recognized Cog areas include Cog HQs (Sellbot, Lawbot, Cashbot, Bossbot), Cog
 buildings, Field Offices, factories, mints, Cog golf courses, courtyards,
@@ -328,7 +335,7 @@ and tag. Artifacts are named `FurbyToontown-Windows`,
 
 ## What has been tested
 
-- **Automated:** 49 unit/API tests pass, covering protocol packets, slot parsing,
+- **Automated:** 50 unit/API tests pass, covering protocol packets, slot parsing,
   population parsing, local API parsing, Cog-area transitions, settings,
   reaction routing, and the FastAPI endpoints.
 - **Local Companion API:** connected to a real running game, read the current
@@ -340,7 +347,7 @@ and tag. Artifacts are named `FurbyToontown-Windows`,
   packets `73/0/0/0` / `73/0/0/1` were exercised. The toy answered "played" to
   the action and personality packets. A live new-invasion event also triggered
   `54/0/0/1`, which the Furby played. The new Mouse squeak `5/3/0/2`, Cat meow
-  `1/3/0/12`, scared action `21/0/0/0`, and relieved action `20/0/0/1` all
+  `1/3/0/12`, scared action `21/0/0/0`, and relieved action `11/0/0/1` all
   answered "played" as well.
 - **Windows and Linux:** built and tested by the GitHub Actions matrix. No
   physical Furby was available on those operating systems in this environment.

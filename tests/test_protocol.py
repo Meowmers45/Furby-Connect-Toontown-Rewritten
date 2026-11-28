@@ -33,9 +33,14 @@ def test_action_command_has_the_general_plus_header() -> None:
 
 def test_personality_mapping_cycle() -> None:
     assert personality_for_population(0, "cycle").key == "base"
+    assert personality_for_population(24, "cycle").key == "base"
+    assert personality_for_population(25, "cycle").key == "dj"
+    assert personality_for_population(49, "cycle").key == "dj"
+    assert personality_for_population(50, "cycle").key == "princess"
+    assert personality_for_population(125, "cycle").key == "cat"
+    assert personality_for_population(150, "cycle").key == "popstar"
+    assert personality_for_population(175, "cycle").key == "base"
     assert personality_for_population(1407, "cycle").key == "base"
-    assert personality_for_population(1408, "cycle").key == "dj"
-    assert personality_for_population(1413, "cycle").key == "popstar"
 
 
 def test_personality_mapping_bands() -> None:

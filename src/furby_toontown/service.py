@@ -9,6 +9,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .config import Settings, config_file
 from .furby import DemoFurby, FurbyController
 from .localgame import LocalGameClient, LocalProbe, LocalToon
@@ -322,6 +323,11 @@ class BridgeService:
 
     # ------------------------------------------------------------------ personality
 
+    def species_eggs_enabled(self) -> bool:
+        """Mouse/Cat easter eggs are only active in the Base personality."""
+
+        return self.personality_last_applied in (None, 0)
+
     def personality_preview(self) -> PersonalityInfo | None:
         if not self.population:
             return None
@@ -369,8 +375,16 @@ class BridgeService:
                 self._log(f"Could not switch personality: {exc}", "error")
                 await self.broadcast()
                 return False
+            previous_personality = self.personality_last_applied
             self.personality_last_applied = index
             self.personality_applied_at = time.time()
+            if index != 0:
+                self._local_pending_easter = None
+                if previous_personality in (None, 0):
+                    self._log(
+                        "Species easter eggs paused while the Furby is not Base.",
+                        "info",
+                    )
             if self.population is not None:
                 detail = (
                     f"Personality set to {info.emoji} {info.name} "
@@ -401,8 +415,16 @@ class BridgeService:
             self._log(f"Personality test failed: {exc}", "error")
             await self.broadcast()
             raise ServiceError(str(exc)) from exc
+        previous_personality = self.personality_last_applied
         self.personality_last_applied = index
         self.personality_applied_at = time.time()
+        if index != 0:
+            self._local_pending_easter = None
+            if previous_personality in (None, 0):
+                self._log(
+                    "Species easter eggs paused while the Furby is not Base.",
+                    "info",
+                )
         self._log(f"{info.emoji} {info.name} personality sent to the Furby.", "action")
         self._record_event("personality", f"{info.name} personality sent manually")
         await self.broadcast()
@@ -591,6 +613,9 @@ class BridgeService:
             await self.broadcast()
 
     def _maybe_species_easter(self, toon: LocalToon) -> None:
+        if not self.species_eggs_enabled():
+            self._local_pending_easter = None
+            return
         if not (toon.is_mouse or toon.is_cat):
             self._local_pending_easter = None
             return
@@ -622,6 +647,9 @@ class BridgeService:
                 self._log("Local game: Furby is scared.", "action")
             return
         if self._local_pending_easter is not None:
+            if not self.species_eggs_enabled():
+                self._local_pending_easter = None
+                return
             key = self._local_pending_easter
             if self._queue_local(key, f"{self.local_toon.species.title()} Toon detected"):
                 self._local_easter_seen.add(self.local_toon.identity)
@@ -644,6 +672,8 @@ class BridgeService:
             key, message = await self._local_queue.get()
             try:
                 if not self.settings.local_sync or not self.furby.connected:
+                    continue
+                if key.startswith("species_") and not self.species_eggs_enabled():
                     continue
                 event = reaction_event(key)
                 if event is None:
@@ -876,7 +906,7 @@ class BridgeService:
             applied = PERSONALITY_BY_INDEX.get(self.personality_last_applied)
         return {
             "app": {
-                "version": "1.0.0",
+                "version": __version__,
                 "demo": self.demo,
                 "now": time.time(),
                 "config_path": str(self.settings_path),
@@ -913,6 +943,7 @@ class BridgeService:
                 "error": self.local_error,
                 "last_poll": self.local_last_poll,
                 "cog_active": self.local_cog_active,
+                "species_eggs": self.species_eggs_enabled(),
                 "toon": self.local_toon.to_dict() if self.local_toon else None,
             },
             "settings": self.settings.to_dict(),

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import uvicorn
 
+from . import __version__
 from .app import create_app
 from .config import config_file
 from .service import BridgeService
@@ -34,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-browser", action="store_true", help="do not open a browser")
     parser.add_argument("--demo", action="store_true", help="use a simulated Furby, no Bluetooth")
     parser.add_argument("--config", type=Path, help="path to a settings JSON file")
-    parser.add_argument("--version", action="version", version="furby-toontown 1.0.0")
+    parser.add_argument("--version", action="version", version=f"furby-toontown {__version__}")
     return parser
 
 

@@ -273,6 +273,22 @@ async def test_local_cog_fear_waits_for_furby(tmp_path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_species_eggs_pause_outside_base_personality(service) -> None:
+    await service.test_personality(4)
+    assert service.species_eggs_enabled() is False
+    service._maybe_species_easter(local_toon("Mouse"))
+    assert drain(service._local_queue) == []
+    assert service._local_pending_easter is None
+    assert service.snapshot()["local_game"]["species_eggs"] is False
+
+    await service.test_personality(0)
+    assert service.species_eggs_enabled() is True
+    assert service.snapshot()["local_game"]["species_eggs"] is True
+    service._maybe_species_easter(local_toon("Mouse"))
+    assert drain(service._local_queue) == [("species_mouse", "Mouse Toon detected")]
+
+
+@pytest.mark.asyncio
 async def test_local_state_is_exposed(tmp_path) -> None:
     fake = FakeLocalGame([LocalProbe("connected", local_toon("Mouse"), port=1547)])
     bridge = BridgeService(

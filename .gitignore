@@ -10,3 +10,4 @@ dist/
 .DS_Store
 furby-toontown-config.json
 *.log
+*.egg-info/

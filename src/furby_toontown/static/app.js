@@ -432,6 +432,7 @@ function renderLocal(state) {
   else if (status === "consent") hint.textContent = "Toontown Rewritten is asking for permission. Accept the Companion App prompt in-game.";
   else if (status === "waiting") hint.textContent = "The game is running, but its local API is still starting.";
   else if (status === "error") hint.textContent = local.error || "The local API returned an unexpected response.";
+  else if (status === "connected" && local.species_eggs === false) hint.textContent = "Local game linked. Mouse/Cat easter eggs are paused while the Furby is in a non-Base personality.";
   else if (status === "connected") hint.textContent = "Reading localhost:1547-1552 every few seconds. Mouse/Cat easter eggs and Cog-area fear are active.";
   else hint.textContent = "Waiting for Toontown Rewritten. Enable Companion App Support in-game when it starts.";
 }

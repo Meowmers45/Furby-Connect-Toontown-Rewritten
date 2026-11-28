@@ -68,8 +68,7 @@ PERSONALITY_BY_INDEX: Final[dict[int, PersonalityInfo]] = {p.index: p for p in P
 PERSONALITY_BY_KEY: Final[dict[str, PersonalityInfo]] = {p.key: p for p in PERSONALITIES}
 
 # Population bands used by the optional "bands" mapping. The default "cycle"
-# mapping is simply totalPopulation % 7; bands make the personality climb as
-# the game gets busier.
+# mapping steps once per 25 Toons and wraps after Popstar.
 PERSONALITY_BANDS: Final[tuple[tuple[int, int, int], ...]] = (
     (0, 499, 0),
     (500, 999, 1),
@@ -188,7 +187,9 @@ def personality_for_population(total_population: int, mapping: str = "cycle") ->
     if total_population < 0:
         raise ValueError("population cannot be negative")
     if mapping == "cycle":
-        index = total_population % 7
+        # Every 25 additional Toons steps the personality forward by one and
+        # wraps from 6 (Popstar) back to 0 (Base).
+        index = (total_population // 25) % 7
     elif mapping == "bands":
         index = 6
         for low, high, candidate in PERSONALITY_BANDS:

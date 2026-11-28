@@ -156,11 +156,11 @@ REACTION_EVENTS: tuple[ReactionEvent, ...] = (
         "cog_exit",
         "Leave a Cog area",
         "Your Toon is back in a safe area after a Cog-related zone.",
-        choice("Phew! Relieved giggle", (20, 0, 0, 1)),
+        choice("A big sigh", (11, 0, 0, 1)),
         (
+            choice("A big sigh", (11, 0, 0, 1)),
             choice("Phew! Relieved giggle", (20, 0, 0, 1)),
             choice("Phew, never again", (11, 0, 0, 0)),
-            choice("A big sigh", (11, 0, 0, 1)),
             choice("We did it!", (41, 0, 0, 0)),
             choice("A sleepy sigh", (25, 0, 0, 1)),
             choice("Kah be back", (28, 0, 0, 0)),
@@ -211,6 +211,7 @@ def default_reaction_actions() -> dict[str, list[int]]:
 
 
 LEGACY_DEFAULTS: dict[str, list[int]] = {
+    "cog_exit": [20, 0, 0, 1],
     "species_mouse": [51, 0, 0, 0],
     "species_cat": [74, 0, 5, 0],
 }

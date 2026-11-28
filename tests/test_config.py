@@ -10,6 +10,7 @@ def test_defaults_have_every_reaction() -> None:
     assert settings.reaction_actions == default_reaction_actions()
     assert settings.reaction_actions["species_mouse"] == [5, 3, 0, 2]
     assert settings.reaction_actions["species_cat"] == [1, 3, 0, 12]
+    assert settings.reaction_actions["cog_exit"] == [11, 0, 0, 1]
 
 
 def test_sanitized_clamps_values() -> None:
@@ -37,11 +38,13 @@ def test_old_mouse_and_cat_defaults_are_migrated() -> None:
     settings = Settings().patched(
         {
             "reaction_actions": {
+                "cog_exit": [20, 0, 0, 1],
                 "species_mouse": [51, 0, 0, 0],
                 "species_cat": [74, 0, 5, 0],
             }
         }
     )
+    assert settings.reaction_actions["cog_exit"] == [11, 0, 0, 1]
     assert settings.reaction_actions["species_mouse"] == [5, 3, 0, 2]
     assert settings.reaction_actions["species_cat"] == [1, 3, 0, 12]
 

@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
+from . import __version__
 from .config import APP_NAME
 from .protocol import Action
 from .service import BridgeService, ServiceError
@@ -88,7 +89,7 @@ def create_app(service: BridgeService) -> FastAPI:
 
     app = FastAPI(
         title=f"{APP_NAME} bridge",
-        version="1.0.0",
+        version=__version__,
         description="Local Bluetooth bridge between a Furby Connect and Toontown Rewritten.",
         lifespan=lifespan,
     )
