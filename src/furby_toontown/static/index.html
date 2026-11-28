@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0f1e">
+  <title>Furby × Toontown Rewritten</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Furby Toontown bridge home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" role="img">
+          <path d="M32 7v9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="32" cy="6" r="3.5" fill="currentColor"/>
+          <path d="M14 35c0-13 8-21 18-21s18 8 18 21c0 12-7 18-18 18S14 47 14 35Z" fill="none" stroke="currentColor" stroke-width="3"/>
+          <path d="M18 31c-4-7-2-12 2-13 4-1 7 3 8 8M46 31c4-7 2-12-2-13-4-1-7 3-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="25" cy="35" r="4" fill="currentColor"/>
+          <circle cx="39" cy="35" r="4" fill="currentColor"/>
+          <path d="M28 44c2 2 6 2 8 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-copy">
+        <span class="eyebrow">A connected playground</span>
+        <span class="wordmark">Furby <i>×</i> Toontown</span>
+      </span>
+    </a>
+    <div class="top-actions">
+      <span id="demo-badge" class="demo-badge" hidden>DEMO</span>
+      <span id="live-connection" class="status-pill offline" aria-live="polite">
+        <span class="status-dot"></span><span id="live-connection-text">Furby offline</span>
+      </span>
+      <button id="refresh-state" class="icon-button" type="button" title="Refresh state" aria-label="Refresh state">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v6h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="card furby-card" aria-labelledby="furby-heading">
+      <div class="card-heading">
+        <div>
+          <span class="section-kicker">Bluetooth LE</span>
+          <h2 id="furby-heading">Your Furby</h2>
+        </div>
+        <span class="soft-chip">Furby Connect</span>
+      </div>
+
+      <div id="furby-offline">
+        <p class="muted">Wake your Furby by tilting it or petting its head, then scan. A Furby accepts one Bluetooth connection at a time.</p>
+        <div class="field-row">
+          <label class="field grow">
+            <span>Address or macOS UUID <em>optional</em></span>
+            <input id="furby-address" type="text" autocomplete="off" spellcheck="false" placeholder="Scan, or paste an address">
+          </label>
+          <button id="scan-button" class="button secondary" type="button">Scan</button>
+        </div>
+        <div id="device-list" class="device-list" aria-live="polite"></div>
+        <button id="connect-button" class="button primary wide" type="button">Connect to Furby</button>
+        <p id="furby-error" class="inline-alert" hidden></p>
+      </div>
+
+      <div id="furby-online" hidden>
+        <div class="device-hero">
+          <div class="furby-portrait" aria-hidden="true">
+            <svg viewBox="0 0 80 80">
+              <path d="M40 9v10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="40" cy="8" r="4" fill="currentColor"/>
+              <path d="M16 43c0-16 10-26 24-26s24 10 24 26c0 15-9 23-24 23S16 58 16 43Z" fill="none" stroke="currentColor" stroke-width="3"/>
+              <circle cx="31" cy="44" r="5" fill="currentColor"/><circle cx="49" cy="44" r="5" fill="currentColor"/>
+              <path d="M35 55c3 2.5 7 2.5 10 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="device-copy">
+            <strong id="furby-name">Furby</strong>
+            <span id="furby-address-label" class="mono">—</span>
+            <span id="furby-firmware" class="tiny soft">Firmware —</span>
+          </div>
+          <span id="furby-signal" class="signal-badge">Live</span>
+        </div>
+        <div class="quick-actions">
+          <button id="refresh-dlc" class="button tiny secondary" type="button">Refresh DLC</button>
+          <button id="disconnect-button" class="button tiny ghost" type="button">Disconnect</button>
+        </div>
+        <p id="furby-error-online" class="inline-alert" hidden></p>
+      </div>
+
+      <div class="dlc-section">
+        <div class="subheading">
+          <span>Installed DLC</span>
+          <span id="dlc-summary" class="tiny soft">Connect to inspect</span>
+        </div>
+        <div id="dlc-list" class="dlc-list">
+          <p class="empty-state">DLC slots will appear here after a connection.</p>
+        </div>
+      </div>
+
+      <div class="bridge-foot">
+        <div class="bridge-foot-item">
+          <span>Last reaction</span>
+          <strong id="last-reaction">Waiting for a change</strong>
+          <small id="last-reaction-message">The bridge has not reacted yet.</small>
+        </div>
+        <div class="bridge-foot-item">
+          <span>Polling</span>
+          <strong id="polling-label">Every 60s</strong>
+          <small id="polling-state">Watching the public API</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="card live-card" aria-labelledby="live-heading">
+      <div class="card-heading">
+        <div>
+          <span class="section-kicker">Live game data</span>
+          <h2 id="live-heading">Toontown Rewritten</h2>
+        </div>
+        <span id="api-state" class="soft-chip"><span class="mini-dot"></span> waiting</span>
+      </div>
+
+      <div class="population-hero">
+        <div class="population-copy">
+          <span class="population-label">Toons online right now</span>
+          <strong id="population-total" class="population-number">—</strong>
+          <span id="population-trend" class="trend neutral">Waiting for the first poll</span>
+        </div>
+        <div class="spark-wrap">
+          <canvas id="sparkline" width="420" height="120" aria-label="Population history"></canvas>
+          <span class="spark-caption">population history</span>
+        </div>
+      </div>
+
+      <div class="meta-strip">
+        <span>API updated <b id="api-updated">—</b></span>
+        <span>Polled <b id="api-polled">—</b></span>
+        <span><b id="district-count">0</b> districts</span>
+      </div>
+      <p id="api-error" class="inline-alert" hidden></p>
+
+      <div class="subheading district-heading"><span>District populations</span><span class="tiny soft">status from the API</span></div>
+      <div id="district-grid" class="district-grid"><p class="empty-state">Reading the Toon population…</p></div>
+
+      <div class="mini-grid">
+        <article class="mini-card">
+          <span class="mini-label">Cog invasions</span>
+          <strong id="invasion-count">—</strong>
+          <span id="invasion-detail" class="tiny soft">Nothing to report yet</span>
+        </article>
+        <article class="mini-card">
+          <span class="mini-label">Silly Meter</span>
+          <strong id="silly-state">—</strong>
+          <span id="silly-detail" class="tiny soft">Waiting for the meter</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="card local-card" aria-labelledby="local-heading">
+      <div class="card-heading">
+        <div>
+          <span class="section-kicker">Companion App API</span>
+          <h2 id="local-heading">Local game</h2>
+        </div>
+        <div class="local-head-actions">
+          <span id="local-status" class="soft-chip">waiting</span>
+          <label class="switch" for="local-sync-toggle">
+            <input id="local-sync-toggle" type="checkbox">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-label">Sync game</span>
+          </label>
+        </div>
+      </div>
+      <div class="local-grid">
+        <div class="local-toon">
+          <div id="local-species-icon" class="local-species" aria-hidden="true">🐾</div>
+          <div class="local-toon-copy">
+            <strong id="local-toon-name">No Toon detected</strong>
+            <span id="local-species">Waiting for the game</span>
+            <small id="local-last-poll" class="tiny soft">No local API contact yet</small>
+          </div>
+        </div>
+        <div class="local-stat">
+          <span>Zone</span>
+          <strong id="local-zone">—</strong>
+          <small id="local-neighborhood">—</small>
+        </div>
+        <div class="local-stat">
+          <span>District · Laff</span>
+          <strong id="local-district">—</strong>
+          <small id="local-laff">—</small>
+        </div>
+        <div id="local-cog" class="local-cog safe">
+          <span class="local-cog-dot"></span>
+          <div><strong>Safe area</strong><small>No Cog zone detected</small></div>
+        </div>
+      </div>
+      <p id="local-hint" class="inline-alert subtle" hidden></p>
+    </section>
+
+    <section class="card personality-card" aria-labelledby="personality-heading">
+      <div class="card-heading">
+        <div>
+          <span class="section-kicker">SWAPOFWA.DLC</span>
+          <h2 id="personality-heading">Personality</h2>
+        </div>
+        <label class="switch" for="personality-toggle">
+          <input id="personality-toggle" type="checkbox">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="switch-label">Follow population</span>
+        </label>
+      </div>
+
+      <div id="personality-lock" class="lock-banner">
+        <span class="lock-icon" aria-hidden="true">🔒</span>
+        <div><strong>Personality switching is locked</strong><span>Install <code>SWAPOFWA.DLC</code> on the Furby, then refresh DLC. The bridge checks all 14 DLC slots live.</span></div>
+      </div>
+
+      <div id="personality-stage" class="personality-stage">
+        <div id="personality-orb" class="personality-orb">🌀</div>
+        <div class="personality-copy">
+          <span class="tiny soft">Current match</span>
+          <strong id="personality-name">Waiting for population</strong>
+          <span id="personality-blurb" class="muted small">The game total chooses one of seven personalities.</span>
+        </div>
+        <span id="personality-code" class="code-badge">73/0/0/—</span>
+      </div>
+
+      <div class="personality-meta">
+        <label class="field compact">
+          <span>Population mapping</span>
+          <select id="mapping-select">
+            <option value="cycle">Cycle · total % 7</option>
+            <option value="bands">Bands · population ranges</option>
+          </select>
+        </label>
+        <div class="applied-box">
+          <span>Last sent</span>
+          <strong id="personality-applied">Nothing yet</strong>
+        </div>
+      </div>
+
+      <div id="personality-grid" class="personality-grid" aria-label="Test a personality">
+        <button class="personality-pill" data-index="0" type="button"><span>🌀</span>Base</button>
+        <button class="personality-pill" data-index="1" type="button"><span>🎧</span>DJ</button>
+        <button class="personality-pill" data-index="2" type="button"><span>👑</span>Princess</button>
+        <button class="personality-pill" data-index="3" type="button"><span>🥷</span>Ninja</button>
+        <button class="personality-pill" data-index="4" type="button"><span>🏴‍☠️</span>Pirate</button>
+        <button class="personality-pill" data-index="5" type="button"><span>🐱</span>Cat</button>
+        <button class="personality-pill" data-index="6" type="button"><span>⭐</span>Popstar</button>
+      </div>
+      <p class="tiny soft center">Tap a personality to send its packet immediately. The follow toggle uses the live population.</p>
+      <p id="personality-note" class="inline-alert" hidden></p>
+    </section>
+
+    <section class="card reactions-card" aria-labelledby="reactions-heading">
+      <div class="card-heading">
+        <div>
+          <span class="section-kicker">Make it yours</span>
+          <h2 id="reactions-heading">Reaction booth</h2>
+        </div>
+        <button id="reset-reactions" class="text-button" type="button">Reset defaults</button>
+      </div>
+      <p class="muted small reaction-intro">Every API event gets its own action. Pick a new voice line or gesture, then test it on your Furby. Custom codes are <code>input/index/subindex/specific</code>.</p>
+      <div id="reaction-rows" class="reaction-rows">
+        <p class="empty-state">Loading reaction choices…</p>
+      </div>
+    </section>
+
+    <section class="card settings-card" aria-labelledby="settings-heading">
+      <div class="card-heading">
+        <div>
+          <span class="section-kicker">Bridge behavior</span>
+          <h2 id="settings-heading">Settings</h2>
+        </div>
+        <span id="settings-saved" class="save-state">Saved locally</span>
+      </div>
+
+      <div class="toggle-list">
+        <label class="toggle-row"><span><strong>Pause polling</strong><small>Freeze API requests without disconnecting the Furby.</small></span><input id="setting-paused" type="checkbox"></label>
+        <label class="toggle-row"><span><strong>React to population</strong><small>Rise, fall, and district status changes.</small></span><input id="setting-react-population" type="checkbox"></label>
+        <label class="toggle-row"><span><strong>React to invasions</strong><small>A new Cog invasion enters a district.</small></span><input id="setting-react-invasions" type="checkbox"></label>
+        <label class="toggle-row"><span><strong>React to Silly Meter</strong><small>Active and Reward state changes.</small></span><input id="setting-react-silly" type="checkbox"></label>
+      </div>
+
+      <div class="number-grid">
+        <label class="field compact"><span>Poll every <em>seconds</em></span><input id="setting-poll" type="number" min="15" max="600" step="5"></label>
+        <label class="field compact"><span>React after <em>toons</em></span><input id="setting-threshold" type="number" min="1" max="1000" step="1"></label>
+        <label class="field compact"><span>Reaction cooldown <em>seconds</em></span><input id="setting-cooldown" type="number" min="0" max="600" step="5"></label>
+      </div>
+      <button id="save-settings" class="button secondary wide" type="button">Apply settings</button>
+      <p class="tiny soft center">Changes are saved to <span id="config-path" class="mono">your user config</span>.</p>
+    </section>
+
+    <section class="card activity-card" aria-labelledby="activity-heading">
+      <div class="card-heading">
+        <div>
+          <span class="section-kicker">What just happened</span>
+          <h2 id="activity-heading">Activity</h2>
+        </div>
+        <button id="clear-activity" class="text-button" type="button">Clear</button>
+      </div>
+      <ol id="activity-list" class="activity-list" aria-live="polite">
+        <li class="activity-empty">Nothing yet. Connect a Furby and let the Toon population move.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Furby × Toontown is an unofficial fan project. Furby is a Hasbro trademark; Toontown Rewritten is a fan revival.</span>
+    <span class="footer-links">
+      <a href="https://www.toontownrewritten.com/api/docs" target="_blank" rel="noreferrer">TTR API</a>
+      <a href="https://github.com/martinwoodward/PyFluff" target="_blank" rel="noreferrer">PyFluff</a>
+      <a href="https://github.com/Jeija/bluefluff" target="_blank" rel="noreferrer">bluefluff</a>
+      <a href="https://github.com/Jeija/bluefluff/blob/master/doc/actionlist.md" target="_blank" rel="noreferrer">action codes</a>
+    </span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

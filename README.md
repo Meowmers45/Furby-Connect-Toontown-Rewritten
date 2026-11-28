@@ -1,0 +1,430 @@
+# Furby × Toontown Rewritten
+
+A cross-platform bridge that turns a **Furby Connect** into a tiny, furry
+Toontown Rewritten status display. It connects over Bluetooth LE, watches the
+public Toontown Rewritten API, and makes the Furby react to population,
+district, invasion, and Silly Meter changes.
+
+It also checks the Furby's installed DLC and, when it finds **SWAPOFWA.DLC**,
+unlocks a personality mode that changes the Furby's personality to match the
+live population.
+
+![The Furby × Toontown control panel](docs/screenshot.png)
+
+## Features
+
+- **One control panel, three platforms.** Python + bleak work on Windows, macOS,
+  and Linux. The screen is a local web UI, so it looks the same everywhere.
+- **Live Toontown Rewritten data.** Population by district, active invasions,
+  and the Silly Meter, polled on a configurable interval.
+- **Furby reactions.** The default reaction set uses tested Furby Connect action
+  codes for population rises/falls, districts going offline/online, new Cog
+  invasions, and Silly Meter state changes.
+- **Local game link.** Reads the game's Companion App API (`/info.json`) to find
+  your Toon, species, zone, district, and laff. It reacts to Cog areas and has
+  Mouse/Cat easter eggs.
+- **Switch any reaction.** Every event has a dropdown of alternative voice lines
+  and gestures. You can also enter a custom `input/index/subindex/specific`
+  action code from the bluefluff action list.
+- **DLC-aware personality mode.** Reads all 14 DLC slots with `0x72`/`0x73`,
+  detects an installed `SWAPOFWA.DLC`, and only unlocks the toggle when it is
+  present.
+- **Two population-to-personality mappings.** Cycle (`total % 7`) or fixed
+  population bands. Manual personality test buttons are included.
+- **Safe demo mode.** `--demo` uses a simulated Furby, so you can explore the UI
+  and API polling without any Bluetooth hardware.
+
+## Quick start
+
+### Option 1: use a built executable
+
+Builds are produced by the GitHub Actions workflow in
+`.github/workflows/build.yml` for Windows, macOS, and Linux. Download the
+artifact for your platform, then run it:
+
+```bash
+# macOS / Linux
+./FurbyToontown
+
+# Windows
+FurbyToontown.exe
+```
+
+The program opens `http://127.0.0.1:8764` in your browser. Keep the terminal
+window open while it runs. Use `--no-browser` if you want to open the URL
+yourself.
+
+### Option 2: run from source
+
+Requires **Python 3.11 or newer**.
+
+```bash
+python -m venv .venv
+
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
+
+pip install -e .
+furby-toontown
+```
+
+Try the interface without a Furby:
+
+```bash
+furby-toontown --demo
+```
+
+### First connection
+
+1. Wake the Furby by tilting it or petting its head. A sleeping Furby does not
+   advertise over Bluetooth.
+2. Make sure the official app, PyFluff, or another Bluetooth program is not
+   already connected. A Furby accepts one BLE connection at a time.
+3. Click **Scan**, choose your Furby, and click **Connect**.
+4. On macOS the address is a CoreBluetooth UUID rather than a MAC address;
+   use the value from the scan. You can also paste an address manually.
+
+After connecting, the bridge reads the DLC slots, sends the `34/0/0/0`
+"Connected!" action, and turns the antenna teal. If you do not want it to change
+the antenna, disconnect before the first connection; the setting is a small
+courtesy, not a requirement.
+
+## The personality feature
+
+`SWAPOFWA.DLC` is a community DLC, not something this project can legally
+bundle. If it is installed on the Furby, the bridge can use the documented
+personality packets:
+
+| Packet `(73, 0, 0, value)` | Personality |
+| --- | --- |
+| `(73, 0, 0, 0)` | Base |
+| `(73, 0, 0, 1)` | DJ |
+| `(73, 0, 0, 2)` | Princess |
+| `(73, 0, 0, 3)` | Ninja |
+| `(73, 0, 0, 4)` | Pirate |
+| `(73, 0, 0, 5)` | Cat |
+| `(73, 0, 0, 6)` | Popstar |
+
+The bridge sends these as `0x13 00 49 00 00 value` GeneralPlus action packets.
+
+### How the DLC is detected
+
+It sends `0x72` to ask which DLC slots are occupied and active, then sends
+`0x73` for each occupied slot. Each reply contains the 8.3 DLC name, size, and
+checksum. The bridge normalizes the name by removing underscore padding and the
+implied `.DLC` extension, so a slot reported as `SWAPOFWA` matches
+`SWAPOFWA.DLC`.
+
+If the DLC is installed but inactive, the UI shows an **Activate** button next
+to it. Activating a DLC changes what the Furby can play, so it is never done
+automatically.
+
+### Population mappings
+
+The UI offers two ways to turn the total population into one of the seven
+values:
+
+- **Cycle** (default): `personality = totalPopulation % 7`. Every Toon count
+  maps directly to one of the seven personalities and the full range is used.
+- **Bands**:
+
+  | Total population | Personality |
+  | --- | --- |
+  | 0–499 | Base |
+  | 500–999 | DJ |
+  | 1000–1499 | Princess |
+  | 1500–1999 | Ninja |
+  | 2000–2499 | Pirate |
+  | 2500–2999 | Cat |
+  | 3000+ | Popstar |
+
+These bands are a bridge convention, not a value defined by the DLC. Use
+**Cycle** if you want the personality to respond to every population change,
+or **Bands** if you want it to climb slowly as the game gets busier. The UI
+shows the current match and the exact packet it will send.
+
+Manual personality buttons always work while `SWAPOFWA.DLC` is installed. If
+**Follow population** is on, the next successful poll will re-apply the
+population-derived personality.
+
+## Reactions you can change
+
+Every event below has its own reaction setting. Open **Reaction booth**, pick a
+new preset, and click **Test** to send it immediately. Choices include the
+default and several alternative actions from the bluefluff action list. The
+**Custom…** option accepts any four-byte action code.
+
+| Event | Default action | Default behavior |
+| --- | --- | --- |
+| Population rises | `32/0/0/0` | "Love it!" |
+| Population falls | `37/1/0/0` | "But, noooooooo" |
+| District goes offline | `20/0/0/0` | "Huh! What was that?" |
+| District comes back | `34/0/0/0` | "Connected!" |
+| New Cog invasion | `54/0/0/1` | "Challenge accepted" |
+| Silly Meter rewards | `55/2/7/2` | "Success! Kah has it!" |
+| Silly Meter starts | `37/0/2/0` | "Let us do this!" |
+| Enter a Cog area | `21/0/0/0` | "Waugh!" (scared, once) |
+| Leave a Cog area | `20/0/0/1` | Relieved giggle |
+| Toon is a mouse | `5/3/0/2` | "Squeak!" + giggle |
+| Toon is a cat | `1/3/0/12` | "Meow, meow," + giggle |
+
+Reaction choices are saved in the same JSON config as the rest of the settings.
+The **Reset defaults** button restores the table above.
+
+### Reaction pacing
+
+Population reactions only fire when the absolute change is at least
+**React after N Toons**. A cooldown (default 30 seconds) prevents a burst of
+actions when several endpoints update at once. Only one reaction is scheduled
+per poll, and personality changes take priority over ordinary reactions.
+
+## Local game sync (Companion App API)
+
+Toontown Rewritten exposes a local API for Companion Apps on `localhost` ports
+`1547` through `1552`. The bridge reads `GET /info.json` every few seconds when
+the game is running, so it knows your current Toon and location without logging
+in to the game.
+
+### Enable it in the game
+
+1. In Toontown Rewritten, enable **Companion App Support** in the game options.
+2. When the game asks for permission, allow **Furby × Toontown**. The permission
+   is tied to a random authorization token generated each time the bridge starts,
+   so the prompt normally appears once per app launch.
+3. The **Local game** card links automatically. If it says **Permission needed**,
+   check the in-game prompt.
+
+Requests use a descriptive User-Agent and a random `Authorization` token. All
+traffic stays on `localhost`; no game credentials are read or stored. Turn off
+**Sync game** in the Local game card at any time.
+
+![The local game card](docs/local-game.png)
+
+### Mouse and Cat easter eggs
+
+When the local API reports a **Mouse** Toon, the Furby plays action
+`5/3/0/2` ("Squeak!" + giggle). For a **Cat**, it plays `1/3/0/12`
+("Meow, meow," + giggle). These are built-in Furby vocalizations, not text-to-speech;
+the Furby cannot synthesize arbitrary words. Both easter eggs are selectable in
+the Reaction booth if you prefer a different squeak or meow.
+
+The easter egg fires once per detected Toon/species while the local game link is
+up. If the Furby is not connected yet, the bridge remembers it and plays it after
+you connect.
+
+### Cog areas: scared once, relieved on exit
+
+If the local API reports a zone or neighborhood containing a Cog-related area,
+the Furby plays the scared action `21/0/0/0` **once** on entry. It does not
+repeat while you stay there. When the local API reports a safe area again, the
+Furby plays the relieved action `20/0/0/1`.
+
+Recognized Cog areas include Cog HQs (Sellbot, Lawbot, Cashbot, Bossbot), Cog
+buildings, Field Offices, factories, mints, Cog golf courses, courtyards,
+executive offices, and boss battles (CEO/CFO/CJ/VP). The detection is based on
+the `zone` and `neighborhood` strings from the local API. Both actions are
+editable in the Reaction booth.
+
+When the local game link drops (game closed, or you log out), the area state is
+reset. Reconnecting inside a Cog area counts as a new entry and can scare the
+Furby once again.
+
+## Settings
+
+All settings are stored in a platform-appropriate JSON file:
+
+| Platform | Default path |
+| --- | --- |
+| Windows | `%APPDATA%\FurbyToontown\config.json` |
+| macOS | `~/Library/Application Support/FurbyToontown/config.json` |
+| Linux | `$XDG_CONFIG_HOME/furby-toontown/config.json` (usually `~/.config/...`) |
+
+Override it with `--config path/to/config.json` or
+`FURBY_TOONTOWN_CONFIG=/path/to/config.json`. The **Sync game** switch and
+`local_poll_interval` (default 4 seconds) control the local Companion App poll.
+
+Useful environment variables:
+
+```bash
+# The Toontown API asks clients to identify themselves with contact info.
+TTR_USER_AGENT="FurbyToontownBridge/1.0 (you@example.com)"
+
+# More detailed logging (stderr).
+FURBY_TOONTOWN_LOG=INFO
+```
+
+## What it talks to
+
+The bridge reads three unauthenticated public endpoints:
+
+- `GET https://www.toontownrewritten.com/api/population`
+- `GET https://www.toontownrewritten.com/api/invasions`
+- `GET https://www.toontownrewritten.com/api/sillymeter`
+
+When **Sync game** is on, it also reads the local Companion App endpoint:
+
+- `GET http://localhost:1547`–`1552/info.json` (with a per-session
+  `Authorization` token and descriptive `User-Agent`)
+
+It does not log in, read accounts, or need a Toontown Rewritten password. The
+local API data stays on your machine. The public poll interval is 60 seconds by
+default, which is friendly to the API cache; the local game is checked every
+4 seconds. Please set a descriptive `TTR_USER_AGENT` before sharing a build.
+
+## Platform notes
+
+### Windows
+
+- Windows 10 version 19041 or newer is recommended for modern BLE support.
+- A built-in or USB Bluetooth 4.0+ adapter is required.
+- If the scan finds nothing, check **Settings → Bluetooth & devices** and make
+  sure the Furby is awake.
+
+### macOS
+
+- The terminal or packaged app that launches the bridge needs Bluetooth
+  permission. Approve it in **System Settings → Privacy & Security → Bluetooth**.
+- Addresses are CoreBluetooth UUIDs, not hardware MAC addresses, and can differ
+  between Macs.
+- The build is unsigned; Gatekeeper may require right-click → **Open** the first
+  time.
+
+### Linux
+
+- BlueZ must be running (`systemctl status bluetooth`).
+- The user running the bridge needs permission to use Bluetooth. On many
+  distributions, add the user to the `bluetooth` group and log back in.
+- A Bluetooth 4.0+ adapter is required. Some VMs/containers cannot pass BLE
+  through.
+
+## Build a standalone executable
+
+PyInstaller is included in the `dev` extra. Build on the same operating system
+you want to run on; PyInstaller does not cross-compile.
+
+```bash
+pip install -e ".[dev]"
+pyinstaller --clean --noconfirm furby-toontown.spec
+```
+
+The result is `dist/FurbyToontown` (or `dist/FurbyToontown.exe` on Windows).
+
+The GitHub Actions workflow builds all three platforms on every pull request
+and tag. Artifacts are named `FurbyToontown-Windows`,
+`FurbyToontown-macOS`, and `FurbyToontown-Linux`.
+
+## What has been tested
+
+- **Automated:** 49 unit/API tests pass, covering protocol packets, slot parsing,
+  population parsing, local API parsing, Cog-area transitions, settings,
+  reaction routing, and the FastAPI endpoints.
+- **Local Companion API:** connected to a real running game, read the current
+  Toon (`Aaron`, a Mouse, 125 laff) and zone, and triggered the Mouse easter egg.
+- **macOS arm64:** the PyInstaller build launches, serves its static UI, and
+  polls the live Toontown Rewritten API.
+- **Physical Furby Connect ("Furby Life"):** scan, connect, keepalive, DLC slot
+  read, `SWAPOFWA.DLC` detection in slot 7, action `32/0/0/0`, and personality
+  packets `73/0/0/0` / `73/0/0/1` were exercised. The toy answered "played" to
+  the action and personality packets. A live new-invasion event also triggered
+  `54/0/0/1`, which the Furby played. The new Mouse squeak `5/3/0/2`, Cat meow
+  `1/3/0/12`, scared action `21/0/0/0`, and relieved action `20/0/0/1` all
+  answered "played" as well.
+- **Windows and Linux:** built and tested by the GitHub Actions matrix. No
+  physical Furby was available on those operating systems in this environment.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest -q
+ruff check src tests
+```
+
+Useful source files:
+
+| Path | Responsibility |
+| --- | --- |
+| `src/furby_toontown/protocol.py` | BLE UUIDs, action and DLC packet parsing |
+| `src/furby_toontown/furby.py` | bleak transport, keepalive, DLC reads, actions |
+| `src/furby_toontown/toontown.py` | public API client and snapshot parsing |
+| `src/furby_toontown/reactions.py` | event definitions and selectable action presets |
+| `src/furby_toontown/service.py` | polling, reaction decisions, personality application |
+| `src/furby_toontown/app.py` | FastAPI JSON/SSE endpoints |
+| `src/furby_toontown/static/` | the local control panel |
+
+## Troubleshooting
+
+**"No Furby found."** Wake the Furby, close other Bluetooth apps, and scan
+again. A Furby in Furby-to-Furby mode may stop advertising; touch it to wake it,
+or connect with a known address.
+
+**The DLC list is empty after connecting.** Give the Furby a moment; the first
+`0x73` replies can take up to a minute on real hardware. The UI shows a
+**Reading slots…** message while it works. If it still fails, click **Refresh
+DLC**, or disconnect and reconnect.
+
+**"SWAPOFWA.DLC was not found."** The DLC is not installed, or it is stored
+under a different 8.3 name. The bridge checks every occupied slot through
+`0x72`/`0x73`, so this is not a filename-on-your-computer check.
+
+**The personality toggle is locked.** Install and activate `SWAPOFWA.DLC`
+first. The toggle is intentionally unavailable when the DLC is missing.
+
+**The Local game card says "Permission needed" or "Waiting for game".** In
+the game, enable **Companion App Support** and accept the **Furby × Toontown**
+companion prompt. If you denied it, restart the game so the prompt can appear
+again. The bridge retries on its own every few seconds.
+
+**A reaction is silent.** A Furby that is still finishing a previous sequence
+may play a new action without audio. The bridge waits and retries once when it
+sees the busy `20:07` response, but a long sequence can still win. Pick a
+different action in the Reaction booth, or lower the reaction frequency.
+
+**The UI is open but the API says waiting.** Check your internet connection and
+the Toontown Rewritten status page. The API can return HTTP 500 while the game
+server is unavailable; the bridge keeps the last snapshot and retries.
+
+## Limitations
+
+- `SWAPOFWA.DLC` and all Furby DLC content are third-party/community material
+  and are not included.
+- Local game sync requires **Companion App Support** to be enabled in-game, and
+  the first request must be approved at the in-game prompt.
+- Cog-area detection is intentionally heuristic: it looks for Cog/HQ/boss
+  keywords in the local API's `zone` and `neighborhood`. An unusually named Cog
+  zone might not trigger; the reactions can be tested and edited in the Reaction
+  booth.
+- The bridge only reads public game data. It cannot log in, chat, or control a
+  Toon.
+- The Furby Connect can only hold one BLE connection; disconnect other apps.
+- Auto-reconnect is not enabled by default. Use **Connect** after the Furby
+  sleeps or moves out of range.
+- **Hardware note:** a physical Furby Connect was used for a smoke test of
+  scanning, connecting, reading DLC slots, detecting an active `SWAPOFWA.DLC`,
+  playing action `32/0/0/0`, and sending personality packets `73/0/0/0` and
+  `73/0/0/1`. Firmware and DLC combinations can still vary; use `--demo` first
+  if you want to check the interface without touching a toy.
+- The local web server binds to `127.0.0.1` by default. If you use
+  `--host 0.0.0.0`, anyone on your network can reach the control panel; only do
+  that on a trusted network.
+
+## Credits
+
+This project stands on the Furby Connect reverse-engineering work of
+[bluefluff](https://github.com/Jeija/bluefluff) and its Python port
+[PyFluff](https://github.com/martinwoodward/PyFluff). The tested DLC slot
+packet details were cross-checked against
+[furby-mcp](https://github.com/benbalter/furby-mcp) and
+[fluffkit](https://github.com/taituo/fluffkit). The public game data comes from
+the [Toontown Rewritten API](https://www.toontownrewritten.com/api/docs).
+
+Furby is a trademark of Hasbro. Toontown Rewritten is an independent fan
+project. This bridge is unofficial and is not affiliated with or endorsed by
+Hasbro, Disney, or the Toontown Rewritten team.
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

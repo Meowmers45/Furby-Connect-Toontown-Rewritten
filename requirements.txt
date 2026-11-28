@@ -1,0 +1,6 @@
+# Install with: pip install -r requirements.txt
+bleak>=0.22,<2
+fastapi>=0.110,<1
+httpx>=0.27,<1
+pydantic>=2.6,<3
+uvicorn[standard]>=0.29,<1
