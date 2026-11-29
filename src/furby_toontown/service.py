@@ -112,6 +112,7 @@ class BridgeService:
         self._keyboard: KeyboardController | None = None
         self._controller_active = False
         self._controller_direction = "neutral"
+        self._controller_tongue_down = False
         self._controller_error: str | None = None
         self._local_broadcast_at = 0.0
         self._local_task: asyncio.Task[None] | None = None
@@ -615,6 +616,7 @@ class BridgeService:
                     self._log(self._controller_error, "warning")
                 return
         self._controller_active = True
+        self._controller_tongue_down = True
         self._controller_error = None
         if announce:
             self._log(
@@ -638,8 +640,24 @@ class BridgeService:
         if self._keyboard is not None:
             self._keyboard.release_all()
         self._controller_direction = "neutral"
+        self._controller_tongue_down = False
 
     def _on_sensor_state(self, state: SensorState) -> None:
+        tongue_pressed = bool(state.tongue_pushed)
+        keyboard = self._keyboard
+        if (
+            tongue_pressed
+            and not self._controller_tongue_down
+            and self._controller_active
+            and self.settings.furby_controller
+            and self.local_status == "connected"
+            and self.furby.connected
+            and keyboard is not None
+            and not keyboard.tap_ctrl()
+        ):
+            self._controller_error = keyboard.error
+            self._log(self._controller_error or "Antenna jump press failed.", "warning")
+        self._controller_tongue_down = tongue_pressed
         if not self._controller_active or not self.settings.furby_controller:
             return
         if self.local_status != "connected" or not self.furby.connected:

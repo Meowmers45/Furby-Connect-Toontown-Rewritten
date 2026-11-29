@@ -433,7 +433,7 @@ function renderLocal(state) {
   } else if (!controller.enabled) {
     controllerStatus.textContent = "Off · focus the game window";
   } else if (controller.active) {
-    controllerStatus.textContent = "Active · focus the game window";
+    controllerStatus.textContent = "Active · tongue jumps · focus the game";
   } else {
     controllerStatus.textContent = "On · connect a Furby and focus the game";
   }

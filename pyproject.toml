@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "furby-toontown"
-version = "1.3.1"
+version = "1.4.0"
 description = "Make a Furby Connect react to live Toontown Rewritten population updates."
 readme = "README.md"
 requires-python = ">=3.11"

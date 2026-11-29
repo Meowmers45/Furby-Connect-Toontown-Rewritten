@@ -106,6 +106,11 @@ def test_sensor_antenna_directions() -> None:
     assert down.directions == ()
     assert down.label == "down"
 
+    tongue = parse_sensor_state(bytes([0x21, 0x00, 0x20, 0x00, 0x00, 0x00]))
+    assert tongue is not None
+    assert tongue.tongue_pushed
+    assert tongue.directions == ()
+
     assert parse_sensor_state(b"\x21\x00") is None
 
 

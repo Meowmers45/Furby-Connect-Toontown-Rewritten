@@ -288,6 +288,7 @@ Local game card to turn it into a four-direction controller:
 | Left | Left arrow |
 | Right | Right arrow |
 | Diagonal | Combined arrow keys |
+| Tongue press | Control (jump) |
 
 The bridge sends global arrow-key presses only while the local game is linked
 and the Furby is connected. **Focus the Toontown Rewritten window**; otherwise

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import time
 from typing import Any
 
 MOVEMENT_KEYS: dict[str, str] = {
@@ -36,6 +37,7 @@ class KeyboardController:
                 "down": Key.down,
                 "left": Key.left,
                 "right": Key.right,
+                "ctrl": Key.ctrl,
             }
         except Exception as exc:
             self.error = f"Keyboard control unavailable: {exc}"
@@ -58,6 +60,20 @@ class KeyboardController:
         except Exception as exc:
             self.error = f"Keyboard control failed: {exc}"
             self.release_all()
+            return False
+
+    def tap_ctrl(self) -> bool:
+        """Tap Control once, which is Toontown's default jump key."""
+
+        if not self.available:
+            return False
+        try:
+            self._controller.press(self._keys["ctrl"])
+            time.sleep(0.06)
+            self._controller.release(self._keys["ctrl"])
+            return True
+        except Exception as exc:
+            self.error = f"Keyboard control failed: {exc}"
             return False
 
     def release_all(self) -> None:

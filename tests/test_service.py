@@ -372,6 +372,7 @@ class FakeKeyboard:
 
     def __init__(self) -> None:
         self.held: set[str] = set()
+        self.taps = 0
 
     def hold(self, directions: tuple[str, ...]) -> bool:
         keys = {
@@ -381,6 +382,10 @@ class FakeKeyboard:
             "right": "right",
         }
         self.held = {keys[item] for item in directions if item in keys}
+        return True
+
+    def tap_ctrl(self) -> bool:
+        self.taps += 1
         return True
 
     def release_all(self) -> None:
@@ -412,6 +417,15 @@ async def test_antenna_controller_presses_arrow_keys(service) -> None:
 
     service._on_sensor_state(SensorState(right=True))
     assert fake.held == {"right"}
+
+    service._on_sensor_state(SensorState(tongue_pushed=True))
+    assert fake.taps == 1
+    service._on_sensor_state(SensorState(tongue_pushed=True))
+    assert fake.taps == 1
+    service._on_sensor_state(SensorState())
+    service._on_sensor_state(SensorState(tongue_pushed=True))
+    assert fake.taps == 2
+
     service.local_status = "offline"
     service._on_sensor_state(SensorState(right=True))
     assert fake.held == set()

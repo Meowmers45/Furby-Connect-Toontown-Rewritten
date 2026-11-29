@@ -150,6 +150,7 @@ class SensorState:
     forward: bool = False
     back: bool = False
     down: bool = False
+    tongue_pushed: bool = False
     orientation: str = ""
 
     @property
@@ -325,6 +326,7 @@ def parse_sensor_state(packet: bytes) -> SensorState | None:
     down = packet[2] == 0xC0
     forward = not down and bool(packet[2] & 0x40)
     back = not down and bool(packet[2] & 0x80)
+    tongue_pushed = bool(packet[2] & 0x20)
     orientation = ""
     flags = packet[4]
     for bit, name in (
@@ -345,6 +347,7 @@ def parse_sensor_state(packet: bytes) -> SensorState | None:
         forward=forward,
         back=back,
         down=down,
+        tongue_pushed=tongue_pushed,
         orientation=orientation,
     )
 
