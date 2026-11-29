@@ -383,6 +383,7 @@ function titleCase(value) {
 
 function renderLocal(state) {
   const local = state.local_game || {};
+  const controller = state.controller || {};
   const enabled = local.enabled !== false;
   const status = local.status || (enabled ? "offline" : "disabled");
   const toggle = $("local-sync-toggle");
@@ -425,6 +426,18 @@ function renderLocal(state) {
     cog.className = "local-cog safe";
     cog.innerHTML = `<span class="local-cog-dot"></span><div><strong>Safe area</strong><small>${toon ? "No Cog zone detected" : "No local Toon yet"}</small></div>`;
   }
+  $("controller-toggle").checked = Boolean(controller.enabled);
+  const controllerStatus = $("controller-status");
+  if (controller.error) {
+    controllerStatus.textContent = `Error: ${controller.error}`;
+  } else if (!controller.enabled) {
+    controllerStatus.textContent = "Off · focus the game window";
+  } else if (controller.active) {
+    controllerStatus.textContent = `Active · ${controller.direction || "neutral"} · focus the game`;
+  } else {
+    controllerStatus.textContent = "On · connect a Furby and focus the game";
+  }
+
   const hint = $("local-hint");
   hint.hidden = false;
   hint.className = "inline-alert subtle";
@@ -435,6 +448,7 @@ function renderLocal(state) {
   else if (status === "connected" && local.species_eggs === false) hint.textContent = "Local game linked. Species reactions are paused while the Furby is in a non-Base personality.";
   else if (status === "connected") hint.textContent = "Reading localhost:1547-1552 every few seconds. Species, health, Gag, reward, and Cog-area reactions are active.";
   else hint.textContent = "Waiting for Toontown Rewritten. Enable Companion App Support in-game when it starts.";
+  if (controller.enabled && status === "connected") hint.textContent += " Focus the Toontown window so antenna arrow keys reach the game.";
 }
 
 function renderPersonality(state) {
@@ -896,6 +910,7 @@ function wireEvents() {
   $("personality-toggle").addEventListener("change", (event) => setPersonalityFollow(event.target.checked));
   $("mapping-select").addEventListener("change", (event) => patchSettings({ personality_mapping: event.target.value }, "Population mapping updated"));
   $("local-sync-toggle").addEventListener("change", (event) => patchSettings({ local_sync: event.target.checked }, event.target.checked ? "Local game sync enabled" : "Local game sync disabled"));
+  $("controller-toggle").addEventListener("change", (event) => patchSettings({ furby_controller: event.target.checked }, event.target.checked ? "Antenna controller enabled" : "Antenna controller disabled"));
   document.querySelectorAll(".personality-pill").forEach((button) => {
     button.addEventListener("click", () => testPersonality(Number(button.dataset.index)));
   });

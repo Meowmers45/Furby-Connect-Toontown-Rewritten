@@ -43,6 +43,7 @@ class SettingsPatch(BaseModel):
     paused: bool | None = None
     local_sync: bool | None = None
     local_poll_interval: int | None = Field(default=None, ge=2, le=30)
+    furby_controller: bool | None = None
     auto_connect_address: str | None = Field(default=None, max_length=120)
     ttr_user_agent: str | None = Field(default=None, min_length=1, max_length=200)
     reaction_actions: dict[str, list[int]] | None = None

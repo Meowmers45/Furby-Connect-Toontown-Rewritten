@@ -68,6 +68,7 @@ class Settings:
     paused: bool = False
     local_sync: bool = True
     local_poll_interval: int = 4
+    furby_controller: bool = False
     auto_connect_address: str = ""
     ttr_user_agent: str = DEFAULT_USER_AGENT
     reaction_actions: dict[str, list[int]] = field(default_factory=default_reaction_actions)
@@ -86,6 +87,7 @@ class Settings:
             personality_cycle_size=max(1, min(1000, int(self.personality_cycle_size))),
             local_poll_interval=max(2, min(30, int(self.local_poll_interval))),
             local_sync=_as_bool(self.local_sync, True),
+            furby_controller=_as_bool(self.furby_controller, False),
             react_to_population=_as_bool(self.react_to_population, True),
             react_to_invasions=_as_bool(self.react_to_invasions, True),
             react_to_silly_meter=_as_bool(self.react_to_silly_meter, True),

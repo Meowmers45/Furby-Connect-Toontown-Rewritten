@@ -25,6 +25,8 @@ MODEL_NUMBER: Final[str] = "00002a24-0000-1000-8000-00805f9b34fb"
 FIRMWARE_REVISION: Final[str] = "00002a26-0000-1000-8000-00805f9b34fb"
 
 KEEPALIVE: Final[bytes] = b"\x20\x06"
+START_SENSOR_STREAM: Final[bytes] = b"\x20\x0d"
+STOP_SENSOR_STREAM: Final[bytes] = b"\x20\x0e"
 DLC_SLOT_COUNT: Final[int] = 14
 SWAPOFWA: Final[str] = "SWAPOFWA"
 
@@ -137,6 +139,40 @@ class DlcSlot:
             "active": self.active,
             "swapofwa": self.is_swapofwa,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class SensorState:
+    """Decoded 0x21 sensor packet, with the antenna joystick axes."""
+
+    left: bool = False
+    right: bool = False
+    forward: bool = False
+    back: bool = False
+    down: bool = False
+    orientation: str = ""
+
+    @property
+    def directions(self) -> tuple[str, ...]:
+        result: list[str] = []
+        if self.forward:
+            result.append("forward")
+        if self.back:
+            result.append("back")
+        if self.left:
+            result.append("left")
+        if self.right:
+            result.append("right")
+        return tuple(result)
+
+    @property
+    def label(self) -> str:
+        directions = self.directions
+        if directions:
+            return "-".join(directions)
+        if self.down:
+            return "down"
+        return "neutral"
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,6 +312,40 @@ def build_slot_map_packet(filled: list[int], active: list[int]) -> bytes:
             (active_bits >> 8) & 0xFF,
             active_bits & 0xFF,
         ]
+    )
+
+
+def parse_sensor_state(packet: bytes) -> SensorState | None:
+    """Decode the antenna joystick from a 0x21 sensor notification."""
+
+    if len(packet) < 5 or packet[0] != 0x21:
+        return None
+    left = bool(packet[1] & 0x02)
+    right = bool(packet[1] & 0x01)
+    down = packet[2] == 0xC0
+    forward = not down and bool(packet[2] & 0x40)
+    back = not down and bool(packet[2] & 0x80)
+    orientation = ""
+    flags = packet[4]
+    for bit, name in (
+        (0x01, "upright"),
+        (0x02, "upside-down"),
+        (0x04, "right-side"),
+        (0x08, "left-side"),
+        (0x20, "leaning-back"),
+        (0x40, "tilted-right"),
+        (0x80, "tilted-left"),
+    ):
+        if flags & bit:
+            orientation = name
+            break
+    return SensorState(
+        left=left,
+        right=right,
+        forward=forward,
+        back=back,
+        down=down,
+        orientation=orientation,
     )
 
 

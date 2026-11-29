@@ -27,6 +27,8 @@ live population.
   Mouse/Cat are the squeak/meow easter eggs.
 - **Health reactions.** Sad/zero-laff sequence, low health, high health, full
   health, and large heals.
+- **Optional antenna controller.** When enabled and the game is focused, moving
+  the Furby's antenna joystick presses the matching arrow keys to move your Toon.
 - **Switch any reaction.** Every event has a dropdown of alternative voice lines
   and gestures. You can also enter a custom `input/index/subindex/specific`
   action code from the bluefluff action list.
@@ -274,6 +276,28 @@ plays `43/0/10/0`, waits five seconds, then plays `68/0/1/0`.
 The Gag and reward detection is necessarily heuristic: the local API exposes
 Gag experience and reward totals rather than discrete “used” events.
 
+### Antenna controller (optional)
+
+The Furby Connect has an antenna joystick. Enable **Antenna controller** in the
+Local game card to turn it into a four-direction controller:
+
+| Antenna | Toontown action |
+| --- | --- |
+| Forward | Up arrow |
+| Back | Down arrow |
+| Left | Left arrow |
+| Right | Right arrow |
+| Diagonal | Combined arrow keys |
+
+The bridge sends global arrow-key presses only while the local game is linked
+and the Furby is connected. **Focus the Toontown Rewritten window**; otherwise
+the arrow keys may scroll another app. The setting is off by default.
+
+On macOS, allow Bluetooth **and Accessibility** for the app or terminal. On
+Windows no extra permission is normally needed. On Linux, X11 works; some
+Wayland compositors block synthetic input. The controller uses the `pynput`
+package and is unavailable if the keyboard backend cannot start.
+
 ### Cog areas: scared once, relieved on exit
 
 If the local API reports a zone or neighborhood containing a Cog-related area,
@@ -303,9 +327,9 @@ All settings are stored in a platform-appropriate JSON file:
 
 Override it with `--config path/to/config.json` or
 `FURBY_TOONTOWN_CONFIG=/path/to/config.json`. The **Sync game** switch and
-`local_poll_interval` (default 4 seconds) control the local Companion App poll.
-**Personality cycle** (default 25 Toons) controls the population personality
-step size.
+`local_poll_interval` (default 4 seconds) control the local Companion App poll,
+and **Antenna controller** enables optional arrow-key movement. **Personality
+cycle** (default 25 Toons) controls the population personality step size.
 
 Useful environment variables:
 
@@ -379,7 +403,7 @@ and tag. Artifacts are named `FurbyToontown-Windows`,
 
 ## What has been tested
 
-- **Automated:** 55 unit/API tests pass, covering protocol packets, slot parsing,
+- **Automated:** 58 unit/API tests pass, covering protocol packets, slot parsing,
   population parsing, local API parsing, Cog-area transitions, settings,
   reaction routing, and the FastAPI endpoints.
 - **Local Companion API:** connected to a real running game, read the current
@@ -458,6 +482,11 @@ server is unavailable; the bridge keeps the last snapshot and retries.
   keywords in the local API's `zone` and `neighborhood`. An unusually named Cog
   zone might not trigger; the reactions can be tested and edited in the Reaction
   booth.
+- The antenna controller only moves the Toon while the Toontown Rewritten window
+  has focus. macOS requires Accessibility permission; some Linux Wayland
+  compositors block synthetic arrow keys.
+- Gag usage and reward usage are inferred from Gag experience and reward totals
+  in the local API, not from discrete game events.
 - The bridge only reads public game data. It cannot log in, chat, or control a
   Toon.
 - The Furby Connect can only hold one BLE connection; disconnect other apps.

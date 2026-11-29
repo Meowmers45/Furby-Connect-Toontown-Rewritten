@@ -25,9 +25,13 @@ from .protocol import (
     KEEPALIVE,
     MODEL_NUMBER,
     NORDIC_LISTEN,
+    START_SENSOR_STREAM,
+    STOP_SENSOR_STREAM,
     Action,
     DeviceInfo,
     DlcSlot,
+    SensorState,
+    parse_sensor_state,
     parse_slot_info,
     parse_slot_map,
     personality_action,
@@ -78,6 +82,7 @@ class FurbyController:
         self._op_lock = asyncio.Lock()
         self._action_lock = asyncio.Lock()
         self._waiters: list[tuple[asyncio.Future[bytes], Callable[[bytes], bool]]] = []
+        self._sensor_callbacks: list[Callable[[SensorState], None]] = []
 
     @property
     def connected(self) -> bool:
@@ -244,6 +249,23 @@ class FurbyController:
                 future.set_result(packet)
                 with contextlib.suppress(ValueError):
                     self._waiters.remove(waiter)
+        if packet[:1] == b"\x21":
+            state = parse_sensor_state(packet)
+            if state is not None:
+                for callback in list(self._sensor_callbacks):
+                    with contextlib.suppress(Exception):
+                        callback(state)
+
+    def add_sensor_callback(self, callback: Callable[[SensorState], None]) -> None:
+        self._sensor_callbacks.append(callback)
+
+    async def start_sensor_stream(self) -> None:
+        async with self._op_lock:
+            await self._write(START_SENSOR_STREAM)
+
+    async def stop_sensor_stream(self) -> None:
+        async with self._op_lock:
+            await self._write(STOP_SENSOR_STREAM)
 
     def _on_nordic(self, _sender: int, _data: bytearray) -> None:
         return None
@@ -470,6 +492,15 @@ class DemoFurby:
     async def read_slots(self) -> list[DlcSlot]:
         await asyncio.sleep(0.2)
         return list(self._slots)
+
+    def add_sensor_callback(self, callback: Callable[[SensorState], None]) -> None:
+        del callback
+
+    async def start_sensor_stream(self) -> None:
+        await asyncio.sleep(0.05)
+
+    async def stop_sensor_stream(self) -> None:
+        await asyncio.sleep(0.05)
 
     async def set_antenna_color(self, red: int, green: int, blue: int) -> None:
         self._notify("antenna", {"r": red, "g": green, "b": blue})

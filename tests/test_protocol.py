@@ -9,6 +9,7 @@ from furby_toontown.protocol import (
     build_slot_map_packet,
     looks_like_swapofwa,
     normalize_dlc_name,
+    parse_sensor_state,
     parse_slot_info,
     parse_slot_map,
     personality_action,
@@ -86,6 +87,26 @@ def test_parse_slot_map() -> None:
     assert filled == [0, 2, 13]
     assert active == [2]
     assert parse_slot_map(b"\x72") is None
+
+
+def test_sensor_antenna_directions() -> None:
+    forward = parse_sensor_state(bytes([0x21, 0x00, 0x40, 0x00, 0x01, 0x00]))
+    assert forward is not None
+    assert forward.directions == ("forward",)
+    assert forward.label == "forward"
+    assert forward.orientation == "upright"
+
+    back_left = parse_sensor_state(bytes([0x21, 0x02, 0x80, 0x00, 0x02, 0x00]))
+    assert back_left is not None
+    assert back_left.directions == ("back", "left")
+
+    down = parse_sensor_state(bytes([0x21, 0x00, 0xC0, 0x00, 0x00, 0x00]))
+    assert down is not None
+    assert down.down
+    assert down.directions == ()
+    assert down.label == "down"
+
+    assert parse_sensor_state(b"\x21\x00") is None
 
 
 def test_slot_count_is_14() -> None:

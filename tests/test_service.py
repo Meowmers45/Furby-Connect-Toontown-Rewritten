@@ -6,7 +6,7 @@ import pytest
 
 from furby_toontown.furby import FurbyError
 from furby_toontown.localgame import LocalProbe, LocalToon
-from furby_toontown.protocol import Action, DlcSlot
+from furby_toontown.protocol import Action, DlcSlot, SensorState
 from furby_toontown.service import BridgeService, ServiceError
 from furby_toontown.toontown import Invasion, Population, PopulationDelta, SillyMeter
 
@@ -362,6 +362,59 @@ async def test_gag_reward_and_cog_suit_activity(service) -> None:
         ("reward_used", "Reward quantity decreased"),
         ("cog_suit_level", "s suit reached level 8"),
     ]
+
+
+
+
+class FakeKeyboard:
+    available = True
+    error = None
+
+    def __init__(self) -> None:
+        self.held: set[str] = set()
+
+    def hold(self, directions: tuple[str, ...]) -> bool:
+        keys = {
+            "forward": "up",
+            "back": "down",
+            "left": "left",
+            "right": "right",
+        }
+        self.held = {keys[item] for item in directions if item in keys}
+        return True
+
+    def release_all(self) -> None:
+        self.held.clear()
+
+    def close(self) -> None:
+        self.release_all()
+
+
+@pytest.mark.asyncio
+async def test_antenna_controller_presses_arrow_keys(service) -> None:
+    fake = FakeKeyboard()
+    service._keyboard = fake
+    service._controller_active = True
+    service.local_status = "connected"
+    service.settings = service.settings.patched({"furby_controller": True})
+
+    service._on_sensor_state(SensorState(forward=True))
+    assert fake.held == {"up"}
+    assert service._controller_direction == "forward"
+
+    service._on_sensor_state(SensorState(forward=True, left=True))
+    assert fake.held == {"up", "left"}
+    assert service._controller_direction == "forward-left"
+
+    service._on_sensor_state(SensorState())
+    assert fake.held == set()
+    assert service._controller_direction == "neutral"
+
+    service._on_sensor_state(SensorState(right=True))
+    assert fake.held == {"right"}
+    service.local_status = "offline"
+    service._on_sensor_state(SensorState(right=True))
+    assert fake.held == set()
 
 
 @pytest.mark.asyncio

@@ -12,12 +12,14 @@ from typing import Any
 
 from . import __version__
 from .config import Settings, config_file
+from .controller import KeyboardController
 from .furby import DemoFurby, FurbyController
 from .localgame import LocalGameClient, LocalProbe, LocalToon
 from .protocol import (
     Action,
     DlcSlot,
     PersonalityInfo,
+    SensorState,
     personality_for_population,
 )
 from .reactions import (
@@ -59,6 +61,7 @@ class BridgeService:
         self.furby: FurbyController | DemoFurby = (
             DemoFurby(self._on_furby_event) if demo else FurbyController(self._on_furby_event)
         )
+        self.furby.add_sensor_callback(self._on_sensor_state)
         self.connection = "disconnected"
         self.furby_error: str | None = None
         self.slots: list[DlcSlot] = []
@@ -106,6 +109,10 @@ class BridgeService:
         self._local_gags_previous: dict[str, int] | None = None
         self._local_rewards_previous: int | None = None
         self._local_cog_levels_previous: dict[str, int] | None = None
+        self._keyboard: KeyboardController | None = None
+        self._controller_active = False
+        self._controller_direction = "neutral"
+        self._controller_error: str | None = None
         self._local_broadcast_at = 0.0
         self._local_task: asyncio.Task[None] | None = None
         self._local_worker: asyncio.Task[None] | None = None
@@ -143,6 +150,9 @@ class BridgeService:
             if task:
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
+        await self._disable_controller(announce=False)
+        if self._keyboard is not None:
+            self._keyboard.close()
         if self.furby.connected:
             with contextlib.suppress(Exception):
                 await self.furby.disconnect()
@@ -218,6 +228,8 @@ class BridgeService:
                 await self.furby.set_antenna_color(80, 220, 190)
             with contextlib.suppress(Exception):
                 await self.furby.play_action(Action(34, 0, 0, 0), patience=2.0)
+            if self.settings.furby_controller:
+                await self._enable_controller()
             if self.demo:
                 await self._finish_connect()
             else:
@@ -254,6 +266,7 @@ class BridgeService:
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await self._dlc_task
             self._dlc_task = None
+            await self._disable_controller(announce=False)
             with contextlib.suppress(Exception):
                 await self.furby.disconnect()
             self.connection = "disconnected"
@@ -501,8 +514,15 @@ class BridgeService:
             self._log(f"Personality cycle set to every {updated.personality_cycle_size} Toons.")
         if updated.poll_interval != previous.poll_interval:
             self._poll_wake.set()
+        if updated.furby_controller != previous.furby_controller:
+            if updated.furby_controller and self.furby.connected:
+                await self._enable_controller()
+            elif not updated.furby_controller:
+                await self._disable_controller()
         if updated.local_sync != previous.local_sync:
             self._local_wake.set()
+            if not updated.local_sync:
+                self._release_controller_keys()
             self.local_toon = None
             self.local_cog_active = False
             self._local_cog_reacted = False
@@ -547,6 +567,7 @@ class BridgeService:
                         self._local_pending_easter = None
                         self._local_easter_seen.clear()
                         self._reset_local_activity_tracking()
+                        await self._disable_controller(announce=False)
                         await self.broadcast()
                 else:
                     await self._poll_local()
@@ -572,6 +593,68 @@ class BridgeService:
         self._local_gags_previous = None
         self._local_rewards_previous = None
         self._local_cog_levels_previous = None
+
+    async def _enable_controller(self, announce: bool = True) -> None:
+        if not self.settings.furby_controller or not self.furby.connected:
+            return
+        if self._keyboard is None:
+            self._keyboard = KeyboardController()
+        if not self._keyboard.available:
+            self._controller_error = self._keyboard.error
+            self._controller_active = False
+            if announce:
+                self._log(self._controller_error or "Keyboard control unavailable.", "warning")
+            return
+        if not self._controller_active:
+            try:
+                await self.furby.start_sensor_stream()
+            except Exception as exc:
+                self._controller_error = f"Could not start antenna sensor stream: {exc}"
+                self._controller_active = False
+                if announce:
+                    self._log(self._controller_error, "warning")
+                return
+        self._controller_active = True
+        self._controller_error = None
+        if announce:
+            self._log(
+                "Antenna controller enabled. Focus the Toontown window; "
+                "the antenna now presses arrow keys.",
+                "success",
+            )
+
+    async def _disable_controller(self, announce: bool = True) -> None:
+        self._release_controller_keys()
+        if self._controller_active and self.furby.connected:
+            with contextlib.suppress(Exception):
+                await self.furby.stop_sensor_stream()
+        was_active = self._controller_active
+        self._controller_active = False
+        self._controller_direction = "neutral"
+        if announce and was_active:
+            self._log("Antenna controller disabled.")
+
+    def _release_controller_keys(self) -> None:
+        if self._keyboard is not None:
+            self._keyboard.release_all()
+        self._controller_direction = "neutral"
+
+    def _on_sensor_state(self, state: SensorState) -> None:
+        if not self._controller_active or not self.settings.furby_controller:
+            return
+        if self.local_status != "connected" or not self.furby.connected:
+            self._release_controller_keys()
+            return
+        if self._keyboard is None or not self._keyboard.available:
+            return
+        if not self._keyboard.hold(state.directions):
+            self._controller_error = self._keyboard.error
+            self._log(self._controller_error or "Antenna key press failed.", "warning")
+            return
+        if state.label != self._controller_direction:
+            self._controller_direction = state.label
+            with contextlib.suppress(RuntimeError):
+                asyncio.get_running_loop().create_task(self.broadcast())
 
     async def _poll_local(self) -> None:
         probe: LocalProbe = await self.local_game.probe()
@@ -621,6 +704,8 @@ class BridgeService:
             self._handle_local_health(toon)
             self._handle_local_gags_rewards(toon)
             self._handle_local_cog_suits(toon)
+            if self.settings.furby_controller and not self._controller_active:
+                await self._enable_controller(announce=False)
         else:
             if previous_toon is not None or previous_status != probe.status:
                 if previous_toon is not None:
@@ -642,6 +727,8 @@ class BridgeService:
                 self._local_pending_easter = None
                 self._local_easter_seen.clear()
                 self._reset_local_activity_tracking()
+            if self.local_status == "connected" and self._controller_active:
+                await self._disable_controller(announce=False)
             self.local_status = probe.status
             self.local_error = probe.detail if probe.status in {"consent", "waiting", "error"} else None
         if changed or time.time() - self._local_broadcast_at >= 10.0:
@@ -1075,6 +1162,12 @@ class BridgeService:
                 "species_eggs": self.species_eggs_enabled(),
                 "toon": self.local_toon.to_dict() if self.local_toon else None,
             },
+            "controller": {
+                "enabled": self.settings.furby_controller,
+                "active": self._controller_active,
+                "direction": self._controller_direction,
+                "error": self._controller_error,
+            },
             "settings": self.settings.to_dict(),
             "personality": {
                 "available": swap is not None,
@@ -1167,6 +1260,8 @@ class BridgeService:
         self.connection = "disconnected"
         self.slots = []
         self.personality_last_applied = None
+        self._release_controller_keys()
+        self._controller_active = False
         self.furby_error = "The Furby disconnected. Wake it and connect again."
         self._log(self.furby_error, "warning")
         with contextlib.suppress(RuntimeError):
