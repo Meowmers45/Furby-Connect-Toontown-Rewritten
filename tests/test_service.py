@@ -375,8 +375,8 @@ class FakeKeyboard:
 
     def hold(self, directions: tuple[str, ...]) -> bool:
         keys = {
-            "forward": "up",
-            "back": "down",
+            "forward": "down",
+            "back": "up",
             "left": "left",
             "right": "right",
         }
@@ -399,11 +399,11 @@ async def test_antenna_controller_presses_arrow_keys(service) -> None:
     service.settings = service.settings.patched({"furby_controller": True})
 
     service._on_sensor_state(SensorState(forward=True))
-    assert fake.held == {"up"}
+    assert fake.held == {"down"}
     assert service._controller_direction == "forward"
 
     service._on_sensor_state(SensorState(forward=True, left=True))
-    assert fake.held == {"up", "left"}
+    assert fake.held == {"down", "left"}
     assert service._controller_direction == "forward-left"
 
     service._on_sensor_state(SensorState())

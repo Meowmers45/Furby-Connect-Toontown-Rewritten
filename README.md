@@ -283,8 +283,8 @@ Local game card to turn it into a four-direction controller:
 
 | Antenna | Toontown action |
 | --- | --- |
-| Forward | Up arrow |
-| Back | Down arrow |
+| Forward | Down arrow |
+| Back | Up arrow |
 | Left | Left arrow |
 | Right | Right arrow |
 | Diagonal | Combined arrow keys |

@@ -6,8 +6,10 @@ import contextlib
 from typing import Any
 
 MOVEMENT_KEYS: dict[str, str] = {
-    "forward": "up",
-    "back": "down",
+    # The toy's raw forward/back bits are inverted relative to the physical
+    # antenna direction on tested units, so swap the vertical arrows here.
+    "forward": "down",
+    "back": "up",
     "left": "left",
     "right": "right",
 }
