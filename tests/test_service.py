@@ -432,6 +432,16 @@ async def test_antenna_controller_presses_arrow_keys(service) -> None:
 
 
 @pytest.mark.asyncio
+async def test_corporate_clash_reaction_is_queued_on_connect(service) -> None:
+    service._corporate_clash_pending = True
+    service.local_toon = None
+    await service._deliver_pending_local()
+    assert drain(service._local_queue) == [
+        ("corporate_clash", "Corporate Clash is running")
+    ]
+
+
+@pytest.mark.asyncio
 async def test_local_state_is_exposed(tmp_path) -> None:
     fake = FakeLocalGame([LocalProbe("connected", local_toon("Mouse"), port=1547)])
     bridge = BridgeService(

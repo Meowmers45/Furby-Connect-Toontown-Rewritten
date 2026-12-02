@@ -14,6 +14,7 @@ from . import __version__
 from .config import Settings, config_file
 from .controller import KeyboardController
 from .furby import DemoFurby, FurbyController
+from .gamewatch import corporate_clash_running
 from .localgame import LocalGameClient, LocalProbe, LocalToon
 from .protocol import (
     Action,
@@ -117,6 +118,9 @@ class BridgeService:
         self._local_broadcast_at = 0.0
         self._local_task: asyncio.Task[None] | None = None
         self._local_worker: asyncio.Task[None] | None = None
+        self._corporate_clash_task: asyncio.Task[None] | None = None
+        self._corporate_clash_running = False
+        self._corporate_clash_pending = False
         self._local_wake = asyncio.Event()
         self._local_queue: asyncio.Queue[tuple[str, str, float]] = asyncio.Queue(maxsize=24)
 
@@ -130,6 +134,9 @@ class BridgeService:
         self._poll_task = asyncio.create_task(self._poll_loop(), name="toontown-poll")
         self._local_task = asyncio.create_task(self._local_loop(), name="local-game-poll")
         self._local_worker = asyncio.create_task(self._local_action_worker(), name="local-game-actions")
+        self._corporate_clash_task = asyncio.create_task(
+            self._corporate_clash_loop(), name="corporate-clash-watch"
+        )
         if self.demo:
             self._spawn(self._demo_start())
         elif self.settings.auto_connect_address:
@@ -143,6 +150,7 @@ class BridgeService:
             self._reaction_task,
             self._local_task,
             self._local_worker,
+            self._corporate_clash_task,
         ]
         for task in tasks:
             if task and not task.done():
@@ -555,6 +563,30 @@ class BridgeService:
 
     # ------------------------------------------------------------------ local game
 
+    async def _corporate_clash_loop(self) -> None:
+        while True:
+            try:
+                running = await asyncio.to_thread(corporate_clash_running)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                self._log(f"Corporate Clash detection failed: {exc}", "warning")
+                running = False
+            if running and not self._corporate_clash_running:
+                self._corporate_clash_running = True
+                self._log("Toontown: Corporate Clash detected.", "warning")
+                if self._queue_local("corporate_clash", "Corporate Clash is running"):
+                    self._log("Local game: Corporate Clash reaction queued.", "action")
+                else:
+                    self._corporate_clash_pending = True
+                await self.broadcast()
+            elif not running and self._corporate_clash_running:
+                self._corporate_clash_running = False
+                self._corporate_clash_pending = False
+                self._log("Corporate Clash closed.")
+                await self.broadcast()
+            await asyncio.sleep(5.0)
+
     async def _local_loop(self) -> None:
         while True:
             try:
@@ -865,7 +897,14 @@ class BridgeService:
         self._local_cog_levels_previous = dict(toon.cog_suit_levels)
 
     async def _deliver_pending_local(self) -> None:
-        if not self.furby.connected or self.local_toon is None:
+        if not self.furby.connected:
+            return
+        if self._corporate_clash_pending and self._queue_local(
+            "corporate_clash", "Corporate Clash is running"
+        ):
+            self._corporate_clash_pending = False
+            self._log("Local game: Corporate Clash reaction queued.", "action")
+        if self.local_toon is None:
             return
         if self.local_cog_active:
             if not self._local_cog_reacted and self._queue_local(
@@ -1180,6 +1219,7 @@ class BridgeService:
                 "species_eggs": self.species_eggs_enabled(),
                 "toon": self.local_toon.to_dict() if self.local_toon else None,
             },
+            "corporate_clash": {"running": self._corporate_clash_running},
             "controller": {
                 "enabled": self.settings.furby_controller,
                 "active": self._controller_active,

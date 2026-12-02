@@ -139,6 +139,20 @@ REACTION_EVENTS: tuple[ReactionEvent, ...] = (
         ),
     ),
     ReactionEvent(
+        "corporate_clash",
+        "Corporate Clash opened",
+        "Toontown: Corporate Clash is detected instead of Toontown Rewritten.",
+        choice("Corporate Clash reaction", (55, 2, 1, 0)),
+        (
+            choice("Corporate Clash reaction", (55, 2, 1, 0)),
+            choice("Yaaaas", (30, 1, 1, 10)),
+            choice("We did it!", (41, 0, 0, 0)),
+            choice("Success! Kah has it!", (55, 2, 7, 2)),
+            choice("Woo! Laughing", (17, 0, 0, 2)),
+            choice("A big laugh", (45, 0, 2, 0)),
+        ),
+    ),
+    ReactionEvent(
         "cog_enter",
         "Enter a Cog area",
         "Your Toon enters a Cog HQ, Cog building, Field Office, factory, mint, or boss area.",

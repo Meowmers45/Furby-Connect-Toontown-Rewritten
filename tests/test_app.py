@@ -24,7 +24,7 @@ def test_api_state_and_settings(tmp_path) -> None:
         assert response.status_code == 200
         state = response.json()
         assert state["app"]["demo"] is True
-        assert len(state["reactions"]["events"]) == 21
+        assert len(state["reactions"]["events"]) == 22
         connect = client.post("/api/connect", json={"address": "DEMO-FURBY"})
         assert connect.status_code == 200
         state = client.get("/api/state").json()

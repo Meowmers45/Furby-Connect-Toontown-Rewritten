@@ -20,6 +20,7 @@ for package in (
     "anyio",
     "certifi",
     "pydantic",
+    "psutil",
     "pynput",
 ):
     package_datas, package_binaries, package_hidden = collect_all(package)

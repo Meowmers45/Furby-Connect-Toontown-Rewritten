@@ -449,6 +449,7 @@ function renderLocal(state) {
   else if (status === "connected") hint.textContent = "Reading localhost:1547-1552 every few seconds. Species, health, Gag, reward, and Cog-area reactions are active.";
   else hint.textContent = "Waiting for Toontown Rewritten. Enable Companion App Support in-game when it starts.";
   if (controller.enabled && status === "connected") hint.textContent += " Focus the Toontown window so antenna arrow keys reach the game.";
+  if (state.corporate_clash && state.corporate_clash.running) hint.textContent += " Toontown: Corporate Clash detected.";
 }
 
 function renderPersonality(state) {

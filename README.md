@@ -28,7 +28,10 @@ live population.
 - **Health reactions.** Sad/zero-laff sequence, low health, high health, full
   health, and large heals.
 - **Optional antenna controller.** When enabled and the game is focused, moving
-  the Furby's antenna joystick presses the matching arrow keys to move your Toon.
+  the Furby's antenna joystick presses the matching arrow keys to move your Toon,
+  and pressing the tongue jumps.
+- **Corporate Clash detection.** If Toontown: Corporate Clash is running, the
+  Furby plays `55/2/1/0` once when it is detected.
 - **Switch any reaction.** Every event has a dropdown of alternative voice lines
   and gestures. You can also enter a custom `input/index/subindex/specific`
   action code from the bluefluff action list.
@@ -194,6 +197,7 @@ default and several alternative actions from the bluefluff action list. The
 | Toon is a mouse | `5/3/0/2` | "Squeak!" + giggle |
 | Toon is a cat | `1/3/0/12` | "Meow, meow," + giggle |
 | Toon is another species | `39/3/10/0` | Other-species reaction |
+| Corporate Clash opened | `55/2/1/0` | Corporate Clash detected |
 | Health reaches 0 or -1 | `43/0/10/0` | Scared reaction, then a 5s wait |
 | Sad follow-up | `68/0/1/0` | Played 5 seconds after the sad action |
 | Health below 25% | `21/0/0/1` | Placeholder — change this in the booth |
@@ -298,6 +302,18 @@ On macOS, allow Bluetooth **and Accessibility** for the app or terminal. On
 Windows no extra permission is normally needed. On Linux, X11 works; some
 Wayland compositors block synthetic input. The controller uses the `pynput`
 package and is unavailable if the keyboard backend cannot start.
+
+### Corporate Clash detection
+
+The bridge also watches running processes for Toontown: Corporate Clash
+(`corporateclash.exe`, the macOS **Corporate Clash** app, and command-line paths
+containing `corporate-clash`). When Corporate Clash first appears, the Furby
+plays `55/2/1/0` once. If the Furby is disconnected at that moment, the reaction
+is queued until it reconnects. Closing Corporate Clash resets the detection so
+opening it again plays the reaction again.
+
+This is process detection, not a Corporate Clash API integration; no game data
+is read from Corporate Clash.
 
 ### Cog areas: scared once, relieved on exit
 
@@ -404,7 +420,7 @@ and tag. Artifacts are named `FurbyToontown-Windows`,
 
 ## What has been tested
 
-- **Automated:** 58 unit/API tests pass, covering protocol packets, slot parsing,
+- **Automated:** 61 unit/API tests pass, covering protocol packets, slot parsing,
   population parsing, local API parsing, Cog-area transitions, settings,
   reaction routing, and the FastAPI endpoints.
 - **Local Companion API:** connected to a real running game, read the current
