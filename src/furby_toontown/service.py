@@ -415,13 +415,11 @@ class BridgeService:
             previous_personality = self.personality_last_applied
             self.personality_last_applied = index
             self.personality_applied_at = time.time()
-            if index != 0:
-                self._local_pending_easter = None
-                if previous_personality in (None, 0):
-                    self._log(
-                        "Species easter eggs paused while the Furby is not Base.",
-                        "info",
-                    )
+            if index != 0 and previous_personality in (None, 0):
+                self._log(
+                    "Species reactions will use the generic other-species action outside Base.",
+                    "info",
+                )
             if self.population is not None:
                 detail = (
                     f"Personality set to {info.emoji} {info.name} "
@@ -455,13 +453,11 @@ class BridgeService:
         previous_personality = self.personality_last_applied
         self.personality_last_applied = index
         self.personality_applied_at = time.time()
-        if index != 0:
-            self._local_pending_easter = None
-            if previous_personality in (None, 0):
-                self._log(
-                    "Species easter eggs paused while the Furby is not Base.",
-                    "info",
-                )
+        if index != 0 and previous_personality in (None, 0):
+            self._log(
+                "Species reactions will use the generic other-species action outside Base.",
+                "info",
+            )
         self._log(f"{info.emoji} {info.name} personality sent to the Furby.", "action")
         self._record_event("personality", f"{info.name} personality sent manually")
         await self.broadcast()
@@ -785,18 +781,19 @@ class BridgeService:
             self._local_broadcast_at = time.time()
             await self.broadcast()
 
+    def _species_event_key(self, toon: LocalToon | None = None) -> str:
+        target = toon or self.local_toon
+        if target is not None and self.species_eggs_enabled():
+            if target.is_mouse:
+                return "species_mouse"
+            if target.is_cat:
+                return "species_cat"
+        return "species_other"
+
     def _maybe_species_easter(self, toon: LocalToon) -> None:
-        if not self.species_eggs_enabled():
-            self._local_pending_easter = None
-            return
         if toon.identity in self._local_easter_seen:
             return
-        if toon.is_mouse:
-            key = "species_mouse"
-        elif toon.is_cat:
-            key = "species_cat"
-        else:
-            key = "species_other"
+        key = self._species_event_key(toon)
         if self._queue_local(key, f"{toon.species.title()} Toon detected"):
             self._local_easter_seen.add(toon.identity)
             self._local_pending_easter = None
@@ -914,14 +911,13 @@ class BridgeService:
                 self._log("Local game: Furby is scared.", "action")
             return
         if self._local_pending_easter is not None:
-            if not self.species_eggs_enabled():
-                self._local_pending_easter = None
-                return
             key = self._local_pending_easter
+            if key.startswith("species_"):
+                key = self._species_event_key(self.local_toon)
             if self._queue_local(key, f"{self.local_toon.species.title()} Toon detected"):
                 self._local_easter_seen.add(self.local_toon.identity)
                 self._local_pending_easter = None
-                self._log(f"Easter egg: {key.replace('species_', '')} queued.", "action")
+                self._log(f"Species reaction: {key.replace('species_', '')} queued.", "action")
 
     def _queue_local(self, key: str, message: str, delay_after: float = 0.0) -> bool:
         if not self.settings.local_sync or not self.furby.connected:
@@ -940,8 +936,8 @@ class BridgeService:
             try:
                 if not self.settings.local_sync or not self.furby.connected:
                     continue
-                if key.startswith("species_") and not self.species_eggs_enabled():
-                    continue
+                if key.startswith("species_"):
+                    key = self._species_event_key(self.local_toon)
                 event = reaction_event(key)
                 if event is None:
                     continue

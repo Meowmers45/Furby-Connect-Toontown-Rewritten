@@ -211,7 +211,7 @@ REACTION_EVENTS: tuple[ReactionEvent, ...] = (
     ReactionEvent(
         "species_other",
         "Your Toon is another species",
-        "A non-Mouse, non-Cat Toon makes the Furby play this reaction.",
+        "Any other species, and Mouse/Cat Toons outside the Base personality, use this reaction.",
         choice("Other species hello", (39, 3, 10, 0)),
         (
             choice("Other species hello", (39, 3, 10, 0)),

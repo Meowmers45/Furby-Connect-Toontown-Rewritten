@@ -168,9 +168,10 @@ These bands are a bridge convention, not a value defined by the DLC. Use
 or **Bands** if you want it to climb through fixed population ranges. The UI
 shows the current match and the exact packet it will send.
 
-Species reactions — Mouse, Cat, and other species — only play while the Furby's
-current personality is **Base** (0). They are paused whenever another personality
-is applied and become available again after Base is restored.
+Species reactions still fire in every personality. In **Base** (0), Mouse and Cat
+Toons use their special squeak/meow actions, and other species use the generic
+reaction. In any other personality, Mouse and Cat are treated like any other
+species and use the generic `39/3/10/0` reaction.
 
 Manual personality buttons always work while `SWAPOFWA.DLC` is installed. If
 **Follow population** is on, the next successful poll will re-apply the
@@ -256,10 +257,10 @@ synthesize arbitrary words. All three species reactions are selectable in the
 Reaction booth.
 
 A species reaction fires once per detected Toon/species while the local game
-link is up, and only while the Furby is in the **Base** personality. If the
-Furby is not connected yet, the bridge remembers it and plays it after you
-connect — unless a non-Base personality is active, in which case it waits until
-Base is restored.
+link is up. In the **Base** personality, Mouse and Cat use their special actions;
+in every other personality they use the generic other-species action `39/3/10/0`.
+If the Furby is not connected yet, the bridge remembers the reaction and applies
+the current personality when it plays.
 
 ### Health, Gags, rewards, and Cog suits
 
