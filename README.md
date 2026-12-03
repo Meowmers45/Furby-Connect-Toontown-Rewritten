@@ -27,9 +27,8 @@ live population.
   Mouse/Cat are the squeak/meow easter eggs.
 - **Health reactions.** Sad/zero-laff sequence, low health, high health, full
   health, and large heals.
-- **Optional antenna controller.** When enabled and the game is focused, moving
-  the Furby's antenna joystick presses the matching arrow keys to move your Toon,
-  and pressing the tongue jumps.
+- **Optional antenna controller.** Emulates an Xbox 360 controller: the antenna
+  joystick drives the left stick, and the mouth/tongue presses A.
 - **Corporate Clash detection.** If Toontown: Corporate Clash is running, the
   Furby plays `55/2/1/0` once when it is detected.
 - **Switch any reaction.** Every event has a dropdown of alternative voice lines
@@ -284,25 +283,34 @@ Gag experience and reward totals rather than discrete “used” events.
 ### Antenna controller (optional)
 
 The Furby Connect has an antenna joystick. Enable **Antenna controller** in the
-Local game card to turn it into a four-direction controller:
+local game card to emulate an Xbox 360 controller:
 
-| Antenna | Toontown action |
+| Furby input | Xbox controller |
 | --- | --- |
-| Forward | Down arrow |
-| Back | Up arrow |
-| Left | Left arrow |
-| Right | Right arrow |
-| Diagonal | Combined arrow keys |
-| Tongue press | Control (jump) |
+| Antenna forward/back | Left stick Y |
+| Antenna left/right | Left stick X |
+| Antenna diagonal | Left stick direction |
+| Mouth / tongue press | A button |
 
-The bridge sends global arrow-key presses only while the local game is linked
-and the Furby is connected. **Focus the Toontown Rewritten window**; otherwise
-the arrow keys may scroll another app. The setting is off by default.
+In Toontown Rewritten, enable **Controller Support** and select the virtual Xbox
+controller. The controller is active only while the local game is linked and the
+Furby is connected. The setting is off by default.
 
-On macOS, allow Bluetooth **and Accessibility** for the app or terminal. On
-Windows no extra permission is normally needed. On Linux, X11 works; some
-Wayland compositors block synthetic input. The controller uses the `pynput`
-package and is unavailable if the keyboard backend cannot start.
+#### Platform support
+
+- **Windows:** uses `vgamepad` and `ViGEmBus`. Install the
+  [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases) once; the
+  packaged app includes the Python backend but does not install drivers.
+- **Linux:** uses `vgamepad` with `uinput`. Make sure `/dev/uinput` is accessible
+  to your user; vgamepad's Linux support is experimental.
+- **macOS:** macOS does not expose a public way to create a virtual Xbox pad
+  without a driver extension. The app falls back to arrow keys and Control for
+  jump, and the controller status shows **keyboard fallback**. For a real virtual
+  pad, use a driver such as OpenJoystickDriver and configure it separately.
+
+The fallback keyboard backend uses `pynput`; macOS may request Accessibility
+permission. Gamepad input generally reaches the game while it is the active
+window, so keep Toontown focused.
 
 ### Corporate Clash detection
 
@@ -500,9 +508,9 @@ server is unavailable; the bridge keeps the last snapshot and retries.
   keywords in the local API's `zone` and `neighborhood`. An unusually named Cog
   zone might not trigger; the reactions can be tested and edited in the Reaction
   booth.
-- The antenna controller only moves the Toon while the Toontown Rewritten window
-  has focus. macOS requires Accessibility permission; some Linux Wayland
-  compositors block synthetic arrow keys.
+- Virtual Xbox output uses `vgamepad`: Windows needs the ViGEmBus driver, and
+  Linux needs `/dev/uinput` access. macOS has no supported user-space virtual
+  Xbox backend, so it uses the arrow-key/Control fallback instead.
 - Gag usage and reward usage are inferred from Gag experience and reward totals
   in the local API, not from discrete game events.
 - The bridge only reads public game data. It cannot log in, chat, or control a

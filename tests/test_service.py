@@ -368,6 +368,7 @@ async def test_gag_reward_and_cog_suit_activity(service) -> None:
 class FakeKeyboard:
     available = True
     error = None
+    backend = "fake"
 
     def __init__(self) -> None:
         self.held: set[str] = set()
@@ -383,7 +384,7 @@ class FakeKeyboard:
         self.held = {keys[item] for item in directions if item in keys}
         return True
 
-    def tap_ctrl(self) -> bool:
+    def tap_a(self) -> bool:
         self.taps += 1
         return True
 

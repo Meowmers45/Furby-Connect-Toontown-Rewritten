@@ -12,7 +12,7 @@ from typing import Any
 
 from . import __version__
 from .config import Settings, config_file
-from .controller import KeyboardController
+from .controller import AntennaController
 from .furby import DemoFurby, FurbyController
 from .gamewatch import corporate_clash_running
 from .localgame import LocalGameClient, LocalProbe, LocalToon
@@ -110,7 +110,7 @@ class BridgeService:
         self._local_gags_previous: dict[str, int] | None = None
         self._local_rewards_previous: int | None = None
         self._local_cog_levels_previous: dict[str, int] | None = None
-        self._keyboard: KeyboardController | None = None
+        self._keyboard: AntennaController | None = None
         self._controller_active = False
         self._controller_direction = "neutral"
         self._controller_tongue_down = False
@@ -627,7 +627,9 @@ class BridgeService:
         if not self.settings.furby_controller or not self.furby.connected:
             return
         if self._keyboard is None:
-            self._keyboard = KeyboardController()
+            self._keyboard = AntennaController()
+            if self._keyboard.note:
+                self._log(self._keyboard.note, "warning")
         if not self._keyboard.available:
             self._controller_error = self._keyboard.error
             self._controller_active = False
@@ -648,8 +650,8 @@ class BridgeService:
         self._controller_error = None
         if announce:
             self._log(
-                "Antenna controller enabled. Focus the Toontown window; "
-                "the antenna now presses arrow keys.",
+                f"Antenna controller enabled using {self._keyboard.backend}. "
+                "Focus the Toontown window.",
                 "success",
             )
 
@@ -681,7 +683,7 @@ class BridgeService:
             and self.local_status == "connected"
             and self.furby.connected
             and keyboard is not None
-            and not keyboard.tap_ctrl()
+            and not keyboard.tap_a()
         ):
             self._controller_error = keyboard.error
             self._log(self._controller_error or "Antenna jump press failed.", "warning")
@@ -1219,6 +1221,7 @@ class BridgeService:
             "controller": {
                 "enabled": self.settings.furby_controller,
                 "active": self._controller_active,
+                "backend": self._keyboard.backend if self._keyboard else None,
                 "direction": self._controller_direction,
                 "error": self._controller_error,
             },
